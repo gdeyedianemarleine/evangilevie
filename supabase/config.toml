@@ -1,0 +1,19 @@
+# Configuration Supabase CLI (minimale) — Évangile Connect
+# Les valeurs absentes prennent les défauts de la CLI (`supabase start`, `supabase db reset`).
+project_id = "evangile-connect"
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+# Fonctions appelées SANS session (connexion, inscription, mot de passe oublié) :
+# la passerelle ne doit pas exiger de JWT. Toutes les autres fonctions gardent
+# verify_jwt = true (défaut) ET revérifient le JWT dans le code (requireAuth).
+[functions.auth-login]
+verify_jwt = false
+
+[functions.auth-register]
+verify_jwt = false
+
+[functions.auth-reset-password]
+verify_jwt = false

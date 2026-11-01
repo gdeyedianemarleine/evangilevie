@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Évangile Connect",
+    "slug": "evangile-connect",
+    "version": "1.0.0",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "evangileconnect",
+    "splash": {
+      "backgroundColor": "#14213D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.evangileconnect.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#14213D",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "package": "app.evangileconnect.mobile"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}

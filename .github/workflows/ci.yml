@@ -1,0 +1,62 @@
+name: CI - Évangile Connect Monorepo
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-frontend-and-mobile:
+    name: Frontend & Mobile Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Monorepo Dependencies
+        run: npm ci
+
+      - name: Typecheck (Strict TypeScript)
+        run: npm run typecheck
+
+      - name: Mobile Unit & Security Isolation Tests (Jest)
+        run: npm --workspace=apps/mobile run test -- --maxWorkers=2
+
+      - name: Web Admin Production Build (Vite)
+        run: npm --workspace=apps/admin-web run build
+
+      - name: Android Hermes Bytecode Bundling Check (Expo Export)
+        run: npx --workspace=apps/mobile expo export --platform android --no-minify
+
+  validate-api-gateway:
+    name: Laravel 13 API Gateway Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, iconv, pdo, sqlite, pdo_sqlite, bcmath
+          coverage: none
+
+      - name: Install API Dependencies
+        working-directory: apps/api
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Execute API Unit & Feature Tests
+        working-directory: apps/api
+        run: php artisan test

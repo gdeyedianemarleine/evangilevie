@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Expo
+.expo/
+.expo-export/
+dist/
+web-build/
+*.png
+*.jpg
+
+# Native
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Antigravity Brain logs (optional/temporary)
+.gemini/
+
+# Projets natifs générés par expo prebuild (régénérables)
+apps/mobile/android/
+apps/mobile/ios/
+
+# Journaux locaux
+*.log

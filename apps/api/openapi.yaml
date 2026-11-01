@@ -1,0 +1,370 @@
+openapi: 3.0.3
+info:
+  title: Évangile Connect — API
+  version: 1.0.0
+  description: |
+    **Supabase reste la seule source de vérité** (Auth, PostgreSQL, RLS).
+
+    Deux surfaces :
+    1. **Passerelle Laravel** (`/api/v1`) : validation du JWT Supabase, résolution du tenant
+       (`church_id`) à partir des tables existantes, traitements serveur.
+    2. **API Supabase** (PostgREST `/rest/v1` + RPC) utilisée directement par le mobile et l'admin web,
+       protégée par les politiques RLS (voir `supabase/migrations`).
+
+    Isolation : un utilisateur ne peut jamais accéder aux données d'une autre église. Une église
+    non accessible répond **404** (pas 403) pour ne pas en révéler l'existence.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Passerelle Laravel (local)
+  - url: https://olsickdlwlsnbvlysuan.supabase.co
+    description: Supabase (PostgREST sous /rest/v1)
+tags:
+  - name: Passerelle
+  - name: Supabase REST
+security:
+  - supabaseJwt: []
+paths:
+  /health:
+    get:
+      tags: [Passerelle]
+      summary: État du service
+      security: []
+      responses:
+        '200':
+          description: Service opérationnel
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: evangile-connect-gateway }
+  /me:
+    get:
+      tags: [Passerelle]
+      summary: Identité (JWT Supabase) et adhésions de l'utilisateur
+      responses:
+        '200':
+          description: Profil et adhésions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id: { type: string, format: uuid }
+                  email: { type: string, nullable: true }
+                  memberships:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        church_id: { type: string, format: uuid }
+                        name: { type: string }
+                        role: { $ref: '#/components/schemas/MemberRole' }
+                        status: { $ref: '#/components/schemas/MemberStatus' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /churches/{church}/members:
+    get:
+      tags: [Passerelle]
+      summary: Membres de l'église (administrateur uniquement)
+      parameters:
+        - $ref: '#/components/parameters/ChurchId'
+      responses:
+        '200':
+          description: Liste des membres de CETTE église (max 500)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        user_id: { type: string, format: uuid }
+                        role: { $ref: '#/components/schemas/MemberRole' }
+                        status: { $ref: '#/components/schemas/MemberStatus' }
+                        created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: Rôle insuffisant (membre non administrateur)
+        '404':
+          description: Église inconnue, inactive, ou utilisateur non membre actif
+  /churches/{church}/announcements:
+    get:
+      tags: [Passerelle]
+      summary: Annonces officielles de l’église active (filtrage tenant automatique)
+      parameters:
+        - $ref: '#/components/parameters/ChurchId'
+      responses:
+        '200':
+          description: Annonces officielles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        church_id: { type: string, format: uuid }
+                        title: { type: string }
+                        body: { type: string }
+                        audience: { type: string, enum: [church, group, campaign] }
+                        is_pinned: { type: boolean }
+                        published_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Église inconnue, inactive, ou utilisateur non membre actif
+  /churches/{church}/attendance:
+    get:
+      tags: [Passerelle]
+      summary: Feuilles de présence de l'église (filtrage par campagne optionnel)
+      parameters:
+        - $ref: '#/components/parameters/ChurchId'
+        - name: campaign_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pointage des présences
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        church_id: { type: string, format: uuid }
+                        campaign_id: { type: string, format: uuid }
+                        user_id: { type: string, format: uuid }
+                        status: { type: string, enum: [present, absent, excused] }
+                        recorded_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Église inconnue ou utilisateur non membre
+  /churches/{church}/pastoral-requests:
+    get:
+      tags: [Passerelle]
+      summary: Requêtes pastorales & prières fraternelles de l'église
+      parameters:
+        - $ref: '#/components/parameters/ChurchId'
+      responses:
+        '200':
+          description: Requêtes pastorales
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        church_id: { type: string, format: uuid }
+                        title: { type: string }
+                        body: { type: string }
+                        created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Église inconnue ou utilisateur non membre
+  /churches/{church}/audit-logs:
+    get:
+      tags: [Passerelle]
+      summary: Journal d'audit d'intégrité et de consentement (admin uniquement)
+      parameters:
+        - $ref: '#/components/parameters/ChurchId'
+      responses:
+        '200':
+          description: Événements d'audit RGPD
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        church_id: { type: string, format: uuid }
+                        action: { type: string }
+                        created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: Rôle admin requis }
+        '404':
+          description: Église inconnue ou utilisateur non membre
+  /rest/v1/churches:
+    get:
+      tags: [Supabase REST]
+      summary: Églises visibles (RLS) — recherche d'église
+      servers: [{ url: 'https://olsickdlwlsnbvlysuan.supabase.co' }]
+      parameters:
+        - { name: select, in: query, schema: { type: string, example: 'id,name,city,country,slug,logo_url' } }
+        - { name: name, in: query, schema: { type: string, example: 'ilike.*cocody*' } }
+      responses:
+        '200':
+          description: Liste d'églises
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Church' }
+    patch:
+      tags: [Supabase REST]
+      summary: Modifier l'église (admin) — identité et `settings.branding`
+      servers: [{ url: 'https://olsickdlwlsnbvlysuan.supabase.co' }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, example: 'eq.<uuid>' } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChurchUpdate' }
+      responses:
+        '200': { description: Église mise à jour }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /rest/v1/church_members:
+    get:
+      tags: [Supabase REST]
+      summary: Adhésions (RLS : limitées aux églises de l'utilisateur)
+      servers: [{ url: 'https://olsickdlwlsnbvlysuan.supabase.co' }]
+      parameters:
+        - { name: church_id, in: query, schema: { type: string, example: 'eq.<uuid>' } }
+      responses:
+        '200':
+          description: Adhésions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ChurchMember' }
+  /rest/v1/rpc/accept_church_invitation:
+    post:
+      tags: [Supabase REST]
+      summary: Accepter une invitation (rôle défini par l'admin émetteur)
+      servers: [{ url: 'https://olsickdlwlsnbvlysuan.supabase.co' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invite_token]
+              properties:
+                invite_token: { type: string, example: ABCD1234 }
+      responses:
+        '200':
+          description: Adhésion créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  church_id: { type: string, format: uuid }
+                  role: { type: string }
+                  status: { type: string }
+components:
+  securitySchemes:
+    supabaseJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'accès émis par Supabase Auth (aud=authenticated). Aucune clé `service_role` côté client.
+  parameters:
+    ChurchId:
+      name: church
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthenticated:
+      description: JWT absent, expiré, falsifié ou d'audience invalide
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string, example: Non authentifié. }
+  schemas:
+    MemberRole:
+      type: string
+      enum: [super_admin, admin, group_leader, member]
+    MemberStatus:
+      type: string
+      enum: [active, suspended, pending]
+    ChurchJoinPolicy:
+      type: string
+      enum: [invitation, approval, open]
+    ChurchBranding:
+      type: object
+      properties:
+        display_name: { type: string, nullable: true }
+        primary_color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
+        secondary_color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
+        accent_color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
+        cover_url: { type: string, format: uri, nullable: true }
+        welcome_message: { type: string, nullable: true }
+        service_times: { type: string, nullable: true }
+        join_policy: { $ref: '#/components/schemas/ChurchJoinPolicy' }
+        social_links:
+          type: object
+          properties:
+            facebook: { type: string, nullable: true }
+            youtube: { type: string, nullable: true }
+            whatsapp: { type: string, nullable: true }
+            website: { type: string, nullable: true }
+    Church:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string, nullable: true }
+        denomination: { type: string, nullable: true }
+        country: { type: string }
+        city: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        plan: { type: string }
+        is_active: { type: boolean }
+        settings:
+          type: object
+          properties:
+            branding: { $ref: '#/components/schemas/ChurchBranding' }
+    ChurchUpdate:
+      type: object
+      description: "`plan` et `is_active` sont gérés par la plateforme (non modifiables par l'église)."
+      properties:
+        name: { type: string }
+        denomination: { type: string, nullable: true }
+        country: { type: string }
+        city: { type: string }
+        address: { type: string, nullable: true }
+        contact_email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        logo_url: { type: string, nullable: true }
+        settings:
+          type: object
+          properties:
+            branding: { $ref: '#/components/schemas/ChurchBranding' }
+    ChurchMember:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        church_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/MemberRole' }
+        status: { $ref: '#/components/schemas/MemberStatus' }
+        created_at: { type: string, format: date-time }
