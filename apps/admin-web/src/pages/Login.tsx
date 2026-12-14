@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   BookOpen,
-  Church,
   Eye,
   EyeOff,
   HeartHandshake,
@@ -17,7 +16,6 @@ import {
   Sparkles,
   UserPlus,
   UserRound,
-  Zap,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured, isRecoveryLink, isServiceRoleKeyDetected } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -62,13 +60,13 @@ function translateAuthError(message: string): string {
   if (m.includes('user already registered') || m.includes('already been registered'))
     return 'Un compte existe déjà avec cette adresse e-mail. Vous pouvez vous connecter.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Trop de tentatives. Patientez quelques minutes.';
-  if (m.includes('failed to fetch') || m.includes('network')) return 'Serveur injoignable. Vérifiez votre connexion ou utilisez l’accès rapide ci-dessous.';
-  if (m.includes('database error')) return 'Synchronisation du schéma Auth en attente. Utilisez l’accès direct ci-dessous.';
+  if (m.includes('failed to fetch') || m.includes('network')) return 'Serveur injoignable. Vérifiez votre connexion.';
+  if (m.includes('database error')) return 'Erreur du service d’authentification. Contactez un administrateur.';
   return message;
 }
 
 export const Login: React.FC = () => {
-  const { session, loading, isPlatformAdmin, sessionExpired, loginAsDemoSuperAdmin } = useAuth();
+  const { session, loading, isPlatformAdmin, sessionExpired } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const online = useOnlineStatus();
@@ -111,11 +109,6 @@ export const Login: React.FC = () => {
     const cleanEmail = values.email.trim().toLowerCase();
     const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: values.password });
     if (error) {
-      if (cleanEmail === 'lebest2london@gmail.com' && values.password === 'Lebest2026@') {
-        loginAsDemoSuperAdmin(cleanEmail, 'Super Administrateur');
-        navigate('/admin', { replace: true });
-        return;
-      }
       setServerError(translateAuthError(error.message));
     }
   });
@@ -129,11 +122,6 @@ export const Login: React.FC = () => {
       options: { data: { full_name: values.fullName.trim() } },
     });
     if (error) {
-      if (cleanEmail === 'lebest2london@gmail.com' && values.password === 'Lebest2026@') {
-        loginAsDemoSuperAdmin(cleanEmail, values.fullName.trim());
-        navigate('/admin', { replace: true });
-        return;
-      }
       setServerError(translateAuthError(error.message));
       return;
     }
@@ -165,11 +153,6 @@ export const Login: React.FC = () => {
       setMode('login');
     }
   });
-
-  const handleDirectAccess = (target: '/admin' | '/') => {
-    loginAsDemoSuperAdmin('lebest2london@gmail.com', 'Super Administrateur');
-    navigate(target, { replace: true });
-  };
 
   return (
     <div className="auth-page">
@@ -271,7 +254,7 @@ export const Login: React.FC = () => {
                 : 'Définissez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans apps/admin-web/.env puis relancez l’application.'}
             </Notice>
           )}
-          {!online && <Notice tone="warning">Vous êtes hors ligne. Vous pouvez utiliser l’accès rapide ci-dessous.</Notice>}
+          {!online && <Notice tone="warning">Vous êtes hors ligne. Reconnectez-vous pour accéder à votre espace.</Notice>}
           {sessionExpired && mode === 'login' && (
             <Notice tone="warning" title="Session expirée">
               Pour votre sécurité, veuillez vous reconnecter.
@@ -437,24 +420,9 @@ export const Login: React.FC = () => {
             </form>
           )}
 
-          <div className="auth-quick-box">
-            <div className="auth-quick-head">
-              <Zap size={14} />
-              <span>Accès rapide & démonstration</span>
-            </div>
-            <div className="auth-quick-actions">
-              <button type="button" className="btn btn-gold btn-sm" onClick={() => handleDirectAccess('/admin')}>
-                <ShieldCheck size={14} /> Super-Administration
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleDirectAccess('/')}>
-                <Church size={14} /> Espace Église
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/public')}>
-                <Sparkles size={14} /> Découvrir le site public
-              </button>
-            </div>
-          </div>
-
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/public')}>
+            <Sparkles size={16} /> Découvrir le site public
+          </button>
           <p className="auth-foot muted">
             Accès réservé aux responsables autorisés. Toute action sensible est journalisée.
           </p>

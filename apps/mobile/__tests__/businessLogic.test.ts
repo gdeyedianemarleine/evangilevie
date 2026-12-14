@@ -153,3 +153,12 @@ describe('Erreurs & permissions', () => {
     expect(canManageChurch('admin')).toBe(true);
   });
 });
+
+it('refuse une heure inexistante au lieu de la remplacer par 09:00', () => {
+  expect(combineDateTime('2026-06-01', '25:30')).toBeNull();
+  expect(combineDateTime('2026-06-01', '10:90')).toBeNull();
+});
+
+it('refuse une action inconnue même si un canal est autorisé', () => {
+  expect(isActionAllowed([{ consent_given: true, channels_authorized: ['call'] }], 'unknown')).toBe(false);
+});

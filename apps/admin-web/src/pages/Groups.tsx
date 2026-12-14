@@ -197,7 +197,7 @@ export const Groups: React.FC = () => {
         </div>
       )}
 
-      {editing && <GroupFormModal group={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && (editing !== 'new' || permissions.createGroup) && <GroupFormModal group={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
   );
 };

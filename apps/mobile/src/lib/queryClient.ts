@@ -47,7 +47,7 @@ export const queryPersister = createAsyncStoragePersister({
 });
 
 /** Requêtes à ne pas enregistrer : volumineuses ou recalculables localement. */
-const NOT_PERSISTED = new Set(['bible-chapter', 'church-directory']);
+const NOT_PERSISTED = new Set(['bible-chapter', 'church-directory', 'quiz-room', 'community-media', 'prayer-wall', 'pastoral-requests']);
 
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister: queryPersister,

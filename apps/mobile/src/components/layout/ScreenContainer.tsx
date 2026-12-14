@@ -17,6 +17,7 @@ import { useResponsive } from '../../lib/responsive';
 interface ScreenContainerProps {
   children: React.ReactNode;
   scrollable?: boolean;
+  scrollRef?: React.Ref<ScrollView>;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   withPadding?: boolean;
@@ -43,6 +44,7 @@ interface ScreenContainerProps {
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   children,
   scrollable = false,
+  scrollRef,
   style,
   contentContainerStyle,
   withPadding = true,
@@ -97,6 +99,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
       <StatusBar barStyle="dark-content" backgroundColor={colors.canvas} />
       {scrollable ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={scrollContentStyle}
           showsVerticalScrollIndicator={false}

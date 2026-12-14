@@ -22,12 +22,13 @@ import {
   Users,
 } from 'lucide-react';
 import { AppShell, NavSection } from './Layout';
+import { canOpenPlatform, PLATFORM_ROLES } from '../lib/platformAccess';
 import { useAuth } from '../context/AuthContext';
 import { fetchPlatformMetrics, sqk } from '../lib/saasData';
 
 export const SuperAdminLayout: React.FC = () => {
-  const { activeChurch } = useAuth();
-  const metrics = useQuery({ queryKey: sqk.metrics, queryFn: fetchPlatformMetrics, refetchInterval: 120_000 });
+  const { activeChurch, platformRole } = useAuth();
+  const metrics = useQuery({ enabled: canOpenPlatform(platformRole, '/admin'), queryKey: sqk.metrics, queryFn: fetchPlatformMetrics, refetchInterval: 120_000 });
   const pendingAlerts = Number(metrics.data?.data?.pending_alerts_count ?? 0);
   const openTickets = Number(metrics.data?.data?.open_tickets_count ?? 0);
 
@@ -87,9 +88,12 @@ export const SuperAdminLayout: React.FC = () => {
   return (
     <AppShell
       variant="platform"
-      sections={sections}
+      key={platformRole}
+      sections={sections.map(section => ({
+        ...section, items: section.items.filter(item => canOpenPlatform(platformRole, item.to)),
+      })).filter(section => section.items.length > 0)}
       brandTitle="Plateforme"
-      brandSubtitle="Super-administration"
+      brandSubtitle={platformRole ? PLATFORM_ROLES[platformRole] : "Plateforme"}
       footerLink={activeChurch ? { to: '/', label: 'Espace église', icon: <Church size={18} /> } : undefined}
     />
   );

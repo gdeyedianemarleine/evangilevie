@@ -68,7 +68,7 @@ export function toDateTimeLocal(iso?: string | null): string {
 export function fromDateTimeLocal(value?: string | null): string | null {
   if (!value) return null;
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  return toDateTimeLocal(value) === value ? d.toISOString() : null;
 }
 
 export function personName(p?: { first_name?: string | null; last_name?: string | null } | null): string {

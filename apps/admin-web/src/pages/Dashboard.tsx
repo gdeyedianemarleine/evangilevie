@@ -128,112 +128,12 @@ async function loadDashboard(churchId: string, days: number) {
 }
 
 export const Dashboard: React.FC = () => {
-  const { churchId, church, profile, isDemoMode } = useChurch();
+  const { churchId, church, profile, permissions } = useChurch();
   const [period, setPeriod] = useState('30');
   const days = Number(period);
   const q = useQuery({
     queryKey: qk.dashboard(churchId, days),
     queryFn: async () => {
-      if (isDemoMode) {
-        const now = Date.now();
-        return {
-          activeMembers: 84,
-          activeGroups: 6,
-          campaignsTotal: 14,
-          campaignsDone: 11,
-          peopleTotal: 312,
-          followPending: 19,
-          followDone: 68,
-          consentsActive: 289,
-          encountersPeriod: 94,
-          series: [
-            { label: 'Sem. 1', value: 18 },
-            { label: 'Sem. 2', value: 24 },
-            { label: 'Sem. 3', value: 21 },
-            { label: 'Sem. 4', value: 31 },
-          ],
-          groupBreakdown: [
-            { label: 'Équipe Plateau & Centre', value: 34 },
-            { label: 'Jeunesse en Mission', value: 26 },
-            { label: 'Groupe Cocody Est', value: 19 },
-            { label: 'Équipe Campus Universitaire', value: 15 },
-          ],
-          overview: [
-            { campaign_id: 'c1', title: 'Grande Sortie Cocody', participants: 42, reported_encounters: 48, target_encounters: 50 },
-            { campaign_id: 'c2', title: 'Mission Campus & Jeunesse', participants: 28, reported_encounters: 31, target_encounters: 35 },
-            { campaign_id: 'c3', title: 'Impact Quartier Riviera', participants: 19, reported_encounters: 15, target_encounters: 25 },
-          ],
-          goalRate: 86,
-          people: [{ id: 'p1', created_at: new Date(now - 86400_000).toISOString(), group_id: 'g1' }],
-          follow: [
-            ...Array.from({ length: 19 }, () => ({ status: 'pending', scheduled_date: new Date(now).toISOString() })),
-            ...Array.from({ length: 68 }, () => ({ status: 'completed', scheduled_date: new Date(now).toISOString() })),
-            ...Array.from({ length: 5 }, () => ({ status: 'cancelled', scheduled_date: new Date(now).toISOString() })),
-          ],
-          reports: [],
-          groups: [],
-          campaigns: [
-            {
-              id: 'c1',
-              church_id: churchId,
-              group_id: null,
-              title: 'Grande Sortie Cocody',
-              description: null,
-              location: 'Cocody Centre',
-              start_date: new Date(now - 7 * 86400_000).toISOString(),
-              end_date: null,
-              target_goals: { encounters: 50 },
-              status: 'completed' as const,
-              created_by: null,
-              created_at: new Date(now - 14 * 86400_000).toISOString(),
-            },
-            {
-              id: 'c2',
-              church_id: churchId,
-              group_id: null,
-              title: 'Mission Campus & Jeunesse',
-              description: null,
-              location: 'Campus Universitaire',
-              start_date: new Date(now - 3 * 86400_000).toISOString(),
-              end_date: null,
-              target_goals: { encounters: 35 },
-              status: 'completed' as const,
-              created_by: null,
-              created_at: new Date(now - 10 * 86400_000).toISOString(),
-            },
-          ],
-          upcoming: [
-            {
-              id: 'u1',
-              church_id: churchId,
-              group_id: null,
-              title: 'Sortie Évangélisation Samedi Matin',
-              description: null,
-              location: 'Place de la République',
-              start_date: new Date(now + 2 * 86400_000).toISOString(),
-              end_date: null,
-              target_goals: { encounters: 40 },
-              status: 'scheduled' as const,
-              created_by: null,
-              created_at: new Date(now).toISOString(),
-            },
-            {
-              id: 'u2',
-              church_id: churchId,
-              group_id: null,
-              title: 'Veillée & Partage Biblique',
-              description: null,
-              location: 'Parvis de l’Assemblée',
-              start_date: new Date(now + 5 * 86400_000).toISOString(),
-              end_date: null,
-              target_goals: { encounters: 30 },
-              status: 'scheduled' as const,
-              created_by: null,
-              created_at: new Date(now).toISOString(),
-            },
-          ],
-        };
-      }
       return loadDashboard(churchId, days);
     },
   });
@@ -314,9 +214,9 @@ export const Dashboard: React.FC = () => {
           <Link to="/campaigns" className="hero-action-btn">
             <Flag size={16} /> Campagnes & sorties
           </Link>
-          <Link to="/media" className="hero-action-btn gold">
+          {permissions.manageMedia ? <Link to="/media" className="hero-action-btn gold">
             <Radio size={16} /> Médias & directs
-          </Link>
+          </Link> : <Link to="/reports" className="hero-action-btn gold">Comptes rendus</Link>}
         </div>
       </section>
 

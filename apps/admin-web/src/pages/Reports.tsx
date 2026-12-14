@@ -33,7 +33,7 @@ import type { CampaignReport } from '../types';
 type ReportRow = CampaignReport & { campaign: { id: string; title: string } | null };
 
 export const Reports: React.FC = () => {
-  const { churchId, isChurchAdmin } = useChurch();
+  const { churchId, isChurchAdmin, permissions } = useChurch();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -95,6 +95,7 @@ export const Reports: React.FC = () => {
   });
 
   const exportReports = async () => {
+    if (!permissions.exportData) return;
     setExporting('reports');
     try {
       const rows = unwrap(await build('*, campaign:campaigns(title)', false).order('report_date', { ascending: false }).limit(5000)) as unknown as ReportRow[];
@@ -119,6 +120,7 @@ export const Reports: React.FC = () => {
   };
 
   const exportFollowUps = async () => {
+    if (!permissions.exportData) return;
     setExporting('follow');
     try {
       let q = supabase.from('follow_ups').select('scheduled_date, action_type, status, completed_at, assigned_to').eq('church_id', churchId);
@@ -153,18 +155,18 @@ export const Reports: React.FC = () => {
       <PageHeader
         eyebrow="Mission"
         title="Comptes rendus & rapports"
-        subtitle="Validation des comptes rendus de sortie et exports CSV (sans données personnelles des personnes rencontrées)."
+        subtitle={permissions.exportData ? "Validation des comptes rendus de sortie et exports CSV." : "Consultez les comptes rendus de sortie accessibles dans votre église."}
         actions={
           <>
-            <Button variant="secondary" icon={<Download size={16} />} loading={exporting === 'follow'} onClick={exportFollowUps}>
+            {permissions.exportData && <Button variant="secondary" icon={<Download size={16} />} loading={exporting === 'follow'} onClick={exportFollowUps}>
               Export suivis
-            </Button>
-            <Button variant="secondary" icon={<Download size={16} />} loading={exporting === 'reports'} onClick={exportReports}>
+            </Button>}
+            {permissions.exportData && <Button variant="secondary" icon={<Download size={16} />} loading={exporting === 'reports'} onClick={exportReports}>
               Export comptes rendus
-            </Button>
-            <Button icon={<FilePlus2 size={16} />} onClick={() => setCreating(true)}>
+            </Button>}
+            {permissions.createReport && <Button icon={<FilePlus2 size={16} />} onClick={() => setCreating(true)}>
               Nouveau compte rendu
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -292,7 +294,7 @@ export const Reports: React.FC = () => {
         </>
       )}
 
-      <ReportFormModal open={creating} onClose={() => setCreating(false)} />
+      <ReportFormModal open={permissions.createReport && creating} onClose={() => setCreating(false)} />
     </>
   );
 };

@@ -37,6 +37,7 @@ export interface ChurchBrandingSettings {
 }
 
 export interface Church {
+  directory_listed?: boolean;
   id: string;
   name: string;
   slug?: string | null;
@@ -69,6 +70,7 @@ export interface Profile {
 }
 
 export interface ChurchMember {
+  denied_permissions?: string[];
   id: string;
   church_id: string;
   user_id: string;

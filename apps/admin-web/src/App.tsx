@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Loader2, Lock, ShieldOff } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
+import { canOpenPlatform, PLATFORM_HOME } from './lib/platformAccess';
 import { Layout } from './components/Layout';
 import { SuperAdminLayout } from './components/SuperAdminLayout';
 import { Login } from './pages/Login';
@@ -117,8 +118,10 @@ const RequireChurchAdmin: React.FC<{ children: React.ReactNode }> = ({ children 
 
 /** Réservé aux super-administrateurs de la plateforme (saas_super_admins). */
 const RequirePlatformAdmin: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isPlatformAdmin, signOut } = useAuth();
-  if (!isPlatformAdmin)
+  const { platformRole, signOut } = useAuth();
+  const { pathname } = useLocation();
+  if (platformRole && !canOpenPlatform(platformRole, pathname)) return <Navigate to={PLATFORM_HOME[platformRole]} replace />;
+  if (!platformRole)
     return (
       <div className="fullscreen-center">
         <div className="access-denied card">

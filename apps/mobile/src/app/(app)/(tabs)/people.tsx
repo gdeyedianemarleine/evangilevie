@@ -11,9 +11,8 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import { qk, peopleRelatedKeys, useAppMutation } from '../../../hooks/queries';
 import { EvangelizedPerson } from '../../../types/database.types';
 import { getEvangelizedPeople, registerPersonWithConsent, getCampaigns, personDisplayName } from '../../../lib/supabaseData';
-import { db } from '../../../lib/postgrest';
 import { personSchema, PersonFormData } from '../../../lib/schemas';
-import { CHANNEL_LABELS, CONTACT_CHANNELS, ContactChannel, getConsentState, ConsentLike } from '../../../lib/consent';
+import { allowsPhone, CHANNEL_LABELS, CONTACT_CHANNELS, ContactChannel } from '../../../lib/consent';
 import { FOLLOW_UP_STATUS_LABELS, FOLLOW_UP_STATUS_VARIANTS, PERSON_STATUS_FILTERS } from '../../../lib/labels';
 import { relativeDay } from '../../../lib/dates';
 import { toUserMessage } from '../../../lib/errors';
@@ -82,25 +81,6 @@ function PeopleScreen() {
     queryKey: qk.people(churchId, filters),
     queryFn: () => getEvangelizedPeople(churchId, filters),
     enabled: Boolean(churchId),
-    placeholderData: (prev) => prev,
-  });
-
-  // États de consentement (lecture groupée, sans donnée sensible).
-  const consentsQuery = useQuery({
-    queryKey: ['people', churchId, 'consents'],
-    queryFn: async () => {
-      const { data, error } = await db
-        .from<Array<ConsentLike & { person_id: string }>>('contact_consents')
-        .select('person_id,consent_given,revoked_at,consented_at,created_at,channels_authorized')
-        .eq('church_id', churchId!)
-        .order('created_at', { ascending: false })
-        .limit(2000);
-      if (error) throw error;
-      const map = new Map<string, ConsentLike[]>();
-      (data || []).forEach((c) => map.set(c.person_id, [...(map.get(c.person_id) ?? []), c]));
-      return map;
-    },
-    enabled: Boolean(churchId),
   });
 
   const campaignsQuery = useQuery({
@@ -113,20 +93,28 @@ function PeopleScreen() {
     resolver: zodResolver(personSchema),
     defaultValues: { ...EMPTY_FORM, campaignId: params.campaign ?? '' },
   });
+  const cancelCreation = () => {
+    setSheetOpen(false);
+    reset(EMPTY_FORM);
+  };
   const consentGiven = watch('consentGiven');
 
+  const channels = watch('channels');
+  const showPhone = consentGiven && allowsPhone(channels);
+  const showEmail = consentGiven && channels.includes('email');
   useEffect(() => {
-    if (!consentGiven) {
-      setValue('channels', []);
-      setValue('phone', '');
-      setValue('email', '');
-    }
-  }, [consentGiven, setValue]);
+    if (!consentGiven) setValue('channels', []);
+    if (!showPhone) setValue('phone', '');
+    if (!showEmail) setValue('email', '');
+  }, [consentGiven, showPhone, showEmail, setValue]);
 
   const createPerson = useAppMutation({
     permission: 'people.create',
     mutationFn: async (data: PersonFormData) => {
       if (!user || !churchId) throw new Error('Contexte invalide');
+      if (data.campaignId && !campaignOptions.some(option => option.value === data.campaignId)) {
+        throw new Error('Campagne indisponible. Vérifiez la campagne associée ou choisissez « Aucune ».');
+      }
       return registerPersonWithConsent({
         churchId,
         userId: user.id,
@@ -160,7 +148,6 @@ function PeopleScreen() {
       { value: '', label: 'Aucune' },
       ...(campaignsQuery.data ?? [])
         .filter((c) => c.status !== 'cancelled')
-        .slice(0, 12)
         .map((c) => ({ value: c.id, label: c.title })),
     ],
     [campaignsQuery.data],
@@ -175,20 +162,15 @@ function PeopleScreen() {
     return rows.filter((p) => p.recorded_by === user.id || p.assigned_to === user.id);
   }, [peopleQuery.data, peopleScope, user]);
 
-  // Vue people_directory : état fourni par le serveur ; sinon calcul local.
-  const consentStateOf = (person: EvangelizedPerson) =>
-    person.follow_up_status === 'stopped_by_person'
-      ? 'revoked'
-      : typeof person.consent_active === 'boolean'
-        ? person.consent_active
-          ? 'active'
-          : getConsentState(consentsQuery.data?.get(person.id)) === 'revoked'
-            ? 'revoked'
-            : 'none'
-        : getConsentState(consentsQuery.data?.get(person.id));
+  const consentStateOf = (person: EvangelizedPerson) => {
+    if (person.anonymized_at || person.follow_up_status === 'to_delete') return 'anonymized';
+    if (person.follow_up_status === 'stopped_by_person') return 'revoked';
+    return person.consent_active ? 'active' : 'none';
+  };
 
   const renderConsent = (person: EvangelizedPerson) => {
     const state = consentStateOf(person);
+    if (state === 'anonymized') return <Text style={styles.consentText}>Fiche anonymisée</Text>;
     if (state === 'active')
       return (
         <View style={styles.consentRow}>
@@ -269,7 +251,6 @@ function PeopleScreen() {
             refreshing={peopleQuery.isRefetching}
             onRefresh={() => {
               peopleQuery.refetch();
-              consentsQuery.refetch();
             }}
             tintColor={colors.primary}
             colors={[colors.primary]}
@@ -328,14 +309,14 @@ function PeopleScreen() {
       />
 
       <FormSheet
-        visible={sheetOpen}
+        visible={canRecordEncounter && sheetOpen}
         title="Nouvelle rencontre"
         subtitle="Ne collectez que le strict nécessaire."
-        onClose={() => setSheetOpen(false)}
+        onClose={cancelCreation}
         busy={createPerson.isPending}
         footer={
           <>
-            <Button title="Annuler" variant="outline" onPress={() => setSheetOpen(false)} style={{ flex: 1 }} disabled={createPerson.isPending} />
+            <Button title="Annuler" variant="outline" onPress={cancelCreation} style={{ flex: 1 }} disabled={createPerson.isPending} />
             <Button
               title="Enregistrer"
               onPress={handleSubmit((data) => createPerson.submit(data))}
@@ -410,20 +391,24 @@ function PeopleScreen() {
               />
               {errors.channels?.message ? <Text style={styles.error}>{errors.channels.message}</Text> : null}
               <View style={{ height: spacing.md }} />
-              <Controller
-                control={control}
-                name="phone"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input label="Téléphone" placeholder="+225 07 00 00 00 00" keyboardType="phone-pad" value={value ?? ''} onBlur={onBlur} onChangeText={onChange} error={errors.phone?.message} />
-                )}
-              />
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input label="E-mail (facultatif)" placeholder="—" keyboardType="email-address" autoCapitalize="none" value={value ?? ''} onBlur={onBlur} onChangeText={onChange} error={errors.email?.message} />
-                )}
-              />
+              {showPhone && (
+                <Controller
+                  control={control}
+                  name="phone"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <Input label="Téléphone" placeholder="+225 07 00 00 00 00" keyboardType="phone-pad" value={value ?? ''} onBlur={onBlur} onChangeText={onChange} error={errors.phone?.message} />
+                  )}
+                />
+              )}
+              {showEmail && (
+                <Controller
+                  control={control}
+                  name="email"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <Input label="E-mail" placeholder="—" keyboardType="email-address" autoCapitalize="none" value={value ?? ''} onBlur={onBlur} onChangeText={onChange} error={errors.email?.message} />
+                  )}
+                />
+              )}
             </>
           ) : (
             <View style={styles.privacyNote}>
@@ -436,7 +421,7 @@ function PeopleScreen() {
           {errors.phone?.message && !consentGiven ? <Text style={styles.error}>{errors.phone.message}</Text> : null}
         </View>
 
-        {campaignOptions.length > 1 && (
+        {(campaignOptions.length > 1 || Boolean(watch('campaignId'))) && (
           <>
             <Text style={sheetFieldLabel.label}>Campagne associée</Text>
             <Controller
@@ -515,9 +500,11 @@ const styles = StyleSheet.create({
 });
 
 export default function GuardedPeopleScreen() {
+  const { activeChurch } = useChurch();
+  const { user } = useAuth();
   return (
     <RequirePermission perm="people.view_own">
-      <PeopleScreen />
+      <PeopleScreen key={`${user?.id}:${activeChurch?.id}`} />
     </RequirePermission>
   );
 }

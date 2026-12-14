@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, createContext, useContext, useRef } from 'react';
+import { AppState } from 'react-native';
 import { db } from '../lib/postgrest';
 import { useAuth } from './useAuth';
 import { Church, ChurchMember } from '../types/database.types';
@@ -25,8 +26,6 @@ interface ChurchContextType {
   /** Dernière erreur de chargement (réseau, droits…). */
   error: string | null;
   switchChurch: (church: Church) => void;
-  joinChurch: (church: Church, role?: ChurchRole) => Promise<void>;
-  leaveChurch: () => Promise<void>;
   refreshChurches: () => Promise<ChurchMember[]>;
   createChurch: (params: CreateChurchParams) => Promise<{ church: Church | null; error: Error | null }>;
 }
@@ -40,8 +39,6 @@ export const ChurchContext = createContext<ChurchContextType>({
   loading: true,
   error: null,
   switchChurch: () => {},
-  joinChurch: async () => {},
-  leaveChurch: async () => {},
   refreshChurches: async () => [],
   createChurch: async () => ({ church: null, error: null }),
 });
@@ -49,30 +46,6 @@ export const ChurchContext = createContext<ChurchContextType>({
 export const useChurch = () => useContext(ChurchContext);
 
 /** Choix de l'église active : préférence enregistrée, sinon première adhésion active. */
-export const DEFAULT_COMMUNITY_CHURCH: Church = {
-  id: '00000000-0000-0000-0000-000000000001',
-  name: 'Église Évangile de Vie',
-  slug: 'evangile-de-vie',
-  city: 'Abidjan',
-  country: 'CI',
-  plan: 'essentielle',
-  is_active: true,
-  description: 'Communauté chrétienne de réveil et de louange',
-  denomination: 'Évangélique',
-  created_at: '2026-01-01T00:00:00.000Z',
-  updated_at: '2026-01-01T00:00:00.000Z',
-};
-
-export const DEFAULT_COMMUNITY_MEMBERSHIP: ChurchMember = {
-  id: 'mem-default-01',
-  church_id: DEFAULT_COMMUNITY_CHURCH.id,
-  user_id: 'user-default',
-  role: 'super_admin',
-  status: 'active',
-  created_at: '2026-01-01T00:00:00.000Z',
-  church: DEFAULT_COMMUNITY_CHURCH,
-};
-
 export function pickActiveChurch(memberships: ChurchMember[], preferredId?: string | null): Church | null {
   const usable = memberships.filter((m) => m.status === 'active' && m.church && m.church.is_active !== false);
   const preferred = preferredId ? usable.find((m) => m.church_id === preferredId) : undefined;
@@ -95,7 +68,9 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const activeIdRef = useRef<string | null>(null);
 
-  const fetchChurches = useCallback(async (): Promise<ChurchMember[]> => {
+  const requestId = useRef(0);
+  const fetchChurches = useCallback(async (background = false): Promise<ChurchMember[]> => {
+    const request = ++requestId.current;
     if (!user) {
       setMemberships([]);
       setActiveChurch(null);
@@ -104,12 +79,12 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
     }
 
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       setError(null);
 
       const { data: memberRows, error: memberError } = await db
         .from<any[]>('church_members')
-        .select('id,church_id,user_id,role,status,created_at')
+        .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: true });
       if (memberError) throw memberError;
@@ -119,7 +94,8 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
       let churchesById = new Map<string, Church>();
       if (churchIds.length) {
         // Les églises « en attente » ne sont pas lisibles (RLS) : seules les actives reviennent.
-        const { data: churchRows } = await db.from<Church[]>('churches').select('*').in('id', churchIds);
+        const { data: churchRows, error: churchError } = await db.from<Church[]>('churches').select('*').in('id', churchIds);
+        if (churchError) throw churchError;
         churchesById = new Map((churchRows || []).map((c) => [c.id, c]));
       }
 
@@ -128,25 +104,32 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
         church_id: row.church_id,
         user_id: row.user_id,
         role: normalizeRole(row.role),
+        denied_permissions: row.denied_permissions ?? [],
         status: row.status,
         created_at: row.created_at,
         church: churchesById.get(row.church_id),
       }));
 
+      if (request !== requestId.current) return [];
       setMemberships(typed);
       writeJson(membershipsCacheKey(user.id), typed).catch(() => undefined);
       const storedId = activeIdRef.current ?? (await readStoredValue(storageKeys.activeChurch));
+      if (request !== requestId.current) return [];
       const next = pickActiveChurch(typed, storedId);
       activeIdRef.current = next?.id ?? null;
       setActiveChurch(next);
       return typed;
     } catch (e) {
+      if (request !== requestId.current) return [];
       // Hors ligne : on reprend les dernières adhésions connues au lieu de bloquer l'accès.
       if (isNetworkError(e)) {
-        const cached = await readJson<ChurchMember[] | null>(membershipsCacheKey(user.id), null);
+        const stored = await readJson<ChurchMember[] | null>(membershipsCacheKey(user.id), null);
+        if (request !== requestId.current) return [];
+        const cached = stored?.filter((m) => m.user_id === user.id && !m.id.startsWith('mem-'));
         if (cached) {
           setMemberships(cached);
           const storedId = activeIdRef.current ?? (await readStoredValue(storageKeys.activeChurch));
+          if (request !== requestId.current) return [];
           const next = pickActiveChurch(cached, storedId);
           activeIdRef.current = next?.id ?? null;
           setActiveChurch(next);
@@ -157,62 +140,46 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
         setActiveChurch(null);
         return [];
       }
+      setMemberships([]);
+      setActiveChurch(null);
       setError(toUserMessage(e));
       return [];
     } finally {
-      setLoadedFor(user.id);
-      setLoading(false);
+      if (request === requestId.current) {
+        setLoadedFor(user.id);
+        setLoading(false);
+      }
     }
   }, [user, authLoading]);
 
   useEffect(() => {
     activeIdRef.current = null;
-    fetchChurches();
+    setMemberships([]);
+    setActiveChurch(null);
+    void fetchChurches();
+    return () => { requestId.current++; };
   }, [fetchChurches]);
 
+  useEffect(() => {
+    if (!user || !AppState?.addEventListener) return;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void fetchChurches(true);
+    });
+    return () => subscription.remove();
+  }, [fetchChurches, user]);
+
   const switchChurch = useCallback((church: Church) => {
+    const membership = memberships.find((m) => m.church_id === church.id && m.status === 'active');
+    if (!membership?.church || membership.church.is_active === false) return;
     activeIdRef.current = church.id;
-    setActiveChurch(church);
+    setActiveChurch(membership.church);
     writeStoredValue(storageKeys.activeChurch, church.id).catch(() => undefined);
-  }, []);
+  }, [memberships]);
 
   const activeMembership =
     memberships.find((m) => m.church_id === activeChurch?.id && m.status === 'active') ?? null;
   const activeRole: ChurchRole = normalizeRole(activeMembership?.role ?? DEFAULT_CHURCH_ROLE);
   const isLambdaUser = !activeChurch;
-
-  const joinChurch = useCallback(
-    async (church: Church, role: ChurchRole = 'member') => {
-      const newMembership: ChurchMember = {
-        id: 'mem-' + Date.now(),
-        church_id: church.id,
-        user_id: user?.id || 'user-local',
-        role: role,
-        status: 'active',
-        created_at: new Date().toISOString(),
-        church,
-      };
-      const updated = [newMembership, ...memberships.filter((m) => m.church_id !== church.id)];
-      setMemberships(updated);
-      activeIdRef.current = church.id;
-      setActiveChurch(church);
-      if (user) {
-        await writeJson(membershipsCacheKey(user.id), updated);
-        await writeStoredValue(storageKeys.activeChurch, church.id);
-      }
-    },
-    [user, memberships],
-  );
-
-  const leaveChurch = useCallback(async () => {
-    setMemberships([]);
-    activeIdRef.current = null;
-    setActiveChurch(null);
-    if (user) {
-      await writeJson(membershipsCacheKey(user.id), []);
-      await writeStoredValue(storageKeys.activeChurch, '');
-    }
-  }, [user]);
 
   const createChurch = useCallback(
     async (params: CreateChurchParams) => {
@@ -222,7 +189,6 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
         activeIdRef.current = church.id;
         await writeStoredValue(storageKeys.activeChurch, church.id);
         await fetchChurches();
-        setActiveChurch(church);
         return { church, error: null };
       } catch (e: any) {
         return { church: null, error: new Error(toUserMessage(e)) };
@@ -240,8 +206,6 @@ export function useChurchProvider(auth?: Pick<ReturnType<typeof useAuth>, 'user'
     loading: loading || authLoading || Boolean(user && loadedFor !== user.id),
     error,
     switchChurch,
-    joinChurch,
-    leaveChurch,
     refreshChurches: fetchChurches,
     createChurch,
   };

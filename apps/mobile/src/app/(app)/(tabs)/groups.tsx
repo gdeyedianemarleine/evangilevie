@@ -163,7 +163,7 @@ function GroupsScreen() {
       />
 
       <FormSheet
-        visible={sheetOpen}
+        visible={canCreateGroup && sheetOpen}
         title="Nouvelle équipe"
         subtitle="Vous en serez le responsable."
         onClose={() => setSheetOpen(false)}

@@ -30,11 +30,11 @@ export function isValidDateInput(value: string): boolean {
 /** Combine date + heure locales en ISO (UTC). Retourne null si invalide. */
 export function combineDateTime(dateInput: string, timeInput = '09:00'): string | null {
   if (!isValidDateInput(dateInput)) return null;
-  const time = TIME_INPUT_REGEX.test(timeInput) ? timeInput : '09:00';
+  if (!TIME_INPUT_REGEX.test(timeInput)) return null;
   const [y, m, d] = dateInput.split('-').map(Number);
-  const [hh, mm] = time.split(':').map(Number);
+  const [hh, mm] = timeInput.split(':').map(Number);
   const date = new Date(y, m - 1, d, hh, mm, 0, 0);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return toDateInput(date) === dateInput && toTimeInput(date) === timeInput ? date.toISOString() : null;
 }
 
 export function addDays(date: Date, days: number): Date {

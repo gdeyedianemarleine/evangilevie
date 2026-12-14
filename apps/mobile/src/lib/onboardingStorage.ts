@@ -40,7 +40,6 @@ async function setItem(key: string, value: string): Promise<void> {
 
 /**
  * Indique si c'est le tout premier lancement de l'application.
- * Utilisé pour imposer le délai minimum de 7 secondes sur le Splash Screen animé.
  */
 export async function isFirstLaunch(): Promise<boolean> {
   const value = await getItem(KEY_HAS_LAUNCHED);

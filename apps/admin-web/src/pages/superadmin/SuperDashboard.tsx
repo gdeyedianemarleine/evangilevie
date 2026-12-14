@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
@@ -29,7 +29,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../context/AuthContext';
 import { bucketByMonth, countBy, fetchPlatformMetrics, sqk } from '../../lib/saasData';
 import { unwrap } from '../../lib/postgrest';
 import { PRIORITY, SEVERITY, SUB_STATUS, TICKET_STATUS, formatMoney, formatNumber, labelOf, relativeTime } from '../../lib/format';
@@ -37,165 +36,72 @@ import { BarChart, DonutChart, HBarList, chartColor } from '../../components/Cha
 import { Badge, Card, ErrorState, KpiCard, PageHeader, Skeleton, Unavailable } from '../../components/ui';
 import type { SaasAlert, SaasTicket } from '../../types';
 
-type CurrencyMode = 'XOF' | 'EUR';
-type PeriodFilter = '30d' | '90d' | '1y' | 'all';
+import { CurrencyMode, Payment, PeriodFilter, periods, revenueSeries, revenueStart } from '../../lib/revenue';
+
+async function loadRevenue(currency: CurrencyMode, period: PeriodFilter, signal: AbortSignal) {
+  const now = new Date();
+  const since = revenueStart(period, now)?.toISOString();
+  const rows: Payment[] = [];
+  // La limite PostgREST peut être plus basse que la taille de page demandée.
+  for (;;) {
+    let query = supabase.from('saas_transactions')
+      .select('amount,currency,status,paid_at,created_at', { count: 'exact' })
+      .eq('currency', currency).in('status', ['successful', 'completed']);
+    if (since) query = query.or(`paid_at.gte.${since},and(paid_at.is.null,created_at.gte.${since})`);
+    const result = await query.order('id').range(rows.length, rows.length + 499).abortSignal(signal);
+    const page = unwrap(result) as Payment[];
+    rows.push(...page);
+    if (!page.length || rows.length >= (result.count ?? rows.length)) break;
+  }
+  return revenueSeries(rows, currency, period, now);
+}
 
 async function loadOverview() {
-  const since = new Date();
-  since.setMonth(since.getMonth() - 11, 1);
-  const [churches, txs, subs, alerts, tickets] = await Promise.all([
+  const [churches, subs, alerts, tickets] = await Promise.all([
     supabase.from('churches').select('id, plan, is_active, created_at').limit(10000),
-    supabase.from('saas_transactions').select('amount, currency, status, paid_at, created_at').gte('created_at', since.toISOString()).limit(10000),
     supabase.from('saas_subscriptions').select('status').limit(10000),
     supabase.from('saas_alerts').select('*, church:churches(id, name)').eq('is_resolved', false).order('created_at', { ascending: false }).limit(6),
     supabase.from('saas_tickets').select('*, church:churches(id, name)').in('status', ['open', 'in_progress']).order('created_at', { ascending: false }).limit(6),
   ]);
   return {
     churches: unwrap(churches) as { id: string; plan: string; is_active: boolean; created_at: string }[],
-    txs: (txs.error ? [] : txs.data ?? []) as { amount: number; currency: string; status: string; paid_at: string | null; created_at: string }[],
-    subs: (subs.error ? [] : subs.data ?? []) as { status: string }[],
-    alerts: (alerts.error ? [] : alerts.data ?? []) as SaasAlert[],
-    tickets: (tickets.error ? [] : tickets.data ?? []) as SaasTicket[],
+    subs: unwrap(subs) as { status: string }[],
+    alerts: unwrap(alerts) as SaasAlert[],
+    tickets: unwrap(tickets) as SaasTicket[],
   };
 }
 
 export const SuperDashboard: React.FC = () => {
-  const navigate = useNavigate();
-  const { isDemoMode } = useAuth();
   const [currency, setCurrency] = useState<CurrencyMode>('XOF');
   const [period, setPeriod] = useState<PeriodFilter>('1y');
   const [searchQuery, setSearchQuery] = useState('');
 
   const metrics = useQuery({
-    queryKey: [...sqk.metrics, isDemoMode],
+    queryKey: [...sqk.metrics],
     queryFn: async () => {
-      if (isDemoMode) {
-        return {
-          available: true,
-          data: {
-            total_active_churches: 28,
-            total_suspended_churches: 1,
-            total_users: 1420,
-            active_subscriptions: 22,
-            trial_subscriptions: 6,
-            past_due_subscriptions: 0,
-            total_revenue_xof: 2850000,
-            total_revenue_eur: 4340,
-            pending_alerts_count: 2,
-            open_tickets_count: 3,
-          },
-        };
-      }
       return fetchPlatformMetrics();
     },
   });
 
   const overview = useQuery({
-    queryKey: [...sqk.overview, isDemoMode],
+    queryKey: [...sqk.overview],
     queryFn: async () => {
-      if (isDemoMode) {
-        const now = new Date();
-        const months = Array.from({ length: 6 }, (_, idx) => {
-          const d = new Date(now.getFullYear(), now.getMonth() - (5 - idx), 12);
-          return d.toISOString();
-        });
-        return {
-          churches: [
-            ...Array.from({ length: 12 }, (_, i) => ({ id: `c-pro-${i}`, plan: 'Mission Pro', is_active: true, created_at: months[i % months.length] })),
-            ...Array.from({ length: 10 }, (_, i) => ({ id: `c-ess-${i}`, plan: 'Essentiel', is_active: true, created_at: months[(i + 2) % months.length] })),
-            ...Array.from({ length: 6 }, (_, i) => ({ id: `c-dec-${i}`, plan: 'Découverte', is_active: true, created_at: months[(i + 4) % months.length] })),
-          ],
-          txs: months.map((iso, idx) => ({
-            amount: 320000 + idx * 85000,
-            currency: 'XOF',
-            status: 'successful',
-            paid_at: iso,
-            created_at: iso,
-          })),
-          subs: [
-            ...Array.from({ length: 22 }, () => ({ status: 'active' })),
-            ...Array.from({ length: 6 }, () => ({ status: 'trial' })),
-          ],
-          alerts: [
-            {
-              id: 'al-1',
-              church_id: 'demo-1',
-              type: 'quota_warning',
-              severity: 'warning',
-              title: 'Quota de stockage média à 85 %',
-              message: 'L’église approche de la limite de sa formule actuelle.',
-              is_resolved: false,
-              resolved_by: null,
-              resolved_at: null,
-              created_at: new Date(Date.now() - 3600_000 * 3).toISOString(),
-              church: { id: 'demo-1', name: 'Assemblée Chrétienne de Cocody' },
-            },
-            {
-              id: 'al-2',
-              church_id: 'demo-2',
-              type: 'subscription_renewal',
-              severity: 'info',
-              title: 'Renouvellement annuel à venir sous 7 jours',
-              message: 'Échéance prévue la semaine prochaine.',
-              is_resolved: false,
-              resolved_by: null,
-              resolved_at: null,
-              created_at: new Date(Date.now() - 3600_000 * 14).toISOString(),
-              church: { id: 'demo-2', name: 'Église Évangélique du Plateau' },
-            },
-          ] as SaasAlert[],
-          tickets: [
-            {
-              id: 'tk-1',
-              ticket_number: 'TCK-2026-001',
-              church_id: 'demo-1',
-              submitted_by: 'demo-user-1',
-              assigned_to: null,
-              subject: 'Activation du flux direct RTMPS pour le culte dominical',
-              description: 'Demande d’accompagnement sur OBS Studio.',
-              category: 'technical',
-              priority: 'high',
-              status: 'open',
-              resolved_at: null,
-              created_at: new Date(Date.now() - 3600_000 * 2).toISOString(),
-              updated_at: new Date(Date.now() - 3600_000 * 2).toISOString(),
-              church: { id: 'demo-1', name: 'Assemblée Chrétienne de Cocody' },
-            },
-            {
-              id: 'tk-2',
-              ticket_number: 'TCK-2026-002',
-              church_id: 'demo-3',
-              submitted_by: 'demo-user-2',
-              assigned_to: null,
-              subject: 'Ajout de 3 responsables de groupe supplémentaires',
-              description: 'Passage à la formule supérieure.',
-              category: 'billing',
-              priority: 'normal',
-              status: 'in_progress',
-              resolved_at: null,
-              created_at: new Date(Date.now() - 3600_000 * 9).toISOString(),
-              updated_at: new Date(Date.now() - 3600_000 * 5).toISOString(),
-              church: { id: 'demo-3', name: 'Centre Biblique de Marcory' },
-            },
-          ] as SaasTicket[],
-        };
-      }
       return loadOverview();
     },
   });
 
   const m = metrics.data?.data;
-  const o = overview.data;
+  const o = overview.isError ? undefined : overview.data;
 
   // Filtrage des graphiques selon la période
   const growth = o ? bucketByMonth(o.churches, (c) => c.created_at) : [];
-  const revenue = o
-    ? bucketByMonth(
-        o.txs.filter((t) => ['successful', 'completed'].includes(t.status) && (currency === 'XOF' ? t.currency === 'XOF' : t.currency === 'EUR')),
-        (t) => t.paid_at ?? t.created_at,
-        (t) => Number(t.amount),
-      )
-    : [];
+  const payments = useQuery({
+    queryKey: ['saas', 'revenue', currency, period],
+    queryFn: ({ signal }) => loadRevenue(currency, period, signal),
+  });
+  const revenue = payments.data ?? [];
+  const revenueTotal = revenue.reduce((sum, d) => sum + Math.round(d.value * 100), 0) / 100;
+  const revenueTitle = period === 'all' ? 'Revenus annuels' : period === '30d' ? 'Revenus journaliers' : 'Revenus mensuels';
 
   const plans = o
     ? Object.entries(countBy(o.churches, (c) => c.plan))
@@ -226,8 +132,9 @@ export const SuperDashboard: React.FC = () => {
       platform: 'Évangile Connect SaaS',
       metrics: m,
       plans_distribution: plans,
-      pending_alerts_count: filteredAlerts.length,
-      open_tickets_count: filteredTickets.length,
+      revenue: { currency, period, total: revenueTotal, series: revenue },
+      pending_alerts_count: m?.pending_alerts_count,
+      open_tickets_count: m?.open_tickets_count,
     };
     const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -243,13 +150,14 @@ export const SuperDashboard: React.FC = () => {
       <PageHeader
         eyebrow="Console d’administration SaaS"
         title="Supervision globale de la plateforme"
-        subtitle="Indicateurs en temps réel, santé des passerelles, abonnements et modération sans exposition de données sensibles."
+        subtitle="Consultez les abonnements, les encaissements et les demandes d’assistance."
         actions={
           <div className="flex-wrap-gap" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="segmented-control" role="group" aria-label="Devise d’affichage">
               <button
                 type="button"
                 className={`segmented-item ${currency === 'XOF' ? 'active' : ''}`}
+                aria-pressed={currency === 'XOF'}
                 onClick={() => setCurrency('XOF')}
               >
                 XOF (FCFA)
@@ -257,6 +165,7 @@ export const SuperDashboard: React.FC = () => {
               <button
                 type="button"
                 className={`segmented-item ${currency === 'EUR' ? 'active' : ''}`}
+                aria-pressed={currency === 'EUR'}
                 onClick={() => setCurrency('EUR')}
               >
                 EUR (€)
@@ -266,15 +175,16 @@ export const SuperDashboard: React.FC = () => {
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
+                payments.refetch();
                 metrics.refetch();
                 overview.refetch();
               }}
               title="Actualiser les métriques"
             >
-              <RefreshCw size={14} className={metrics.isFetching || overview.isFetching ? 'spin' : ''} />
+              <RefreshCw size={14} className={metrics.isFetching || overview.isFetching || payments.isFetching ? 'spin' : ''} />
               <span className="hide-mobile">Actualiser</span>
             </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportSummary}>
+            <button type="button" className="btn btn-secondary btn-sm" aria-label="Exporter le rapport" onClick={handleExportSummary} disabled={!m || !o || !payments.isSuccess}>
               <Download size={14} />
               <span className="hide-mobile">Exporter</span>
             </button>
@@ -290,7 +200,7 @@ export const SuperDashboard: React.FC = () => {
         <div className="hero-banner-main">
           <div className="hero-verse-pill">
             <Sparkles size={14} />
-            <span>Architecture multi-tenant RLS · Isolation stricte certifiée</span>
+            <span>Espace de gestion de la plateforme</span>
           </div>
           <h2>Tableau de bord Super-Administrateur</h2>
           <p>
@@ -316,72 +226,55 @@ export const SuperDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Barre d'état de l'infrastructure & services tiers */}
-      <div className="card" style={{ marginBottom: 20, padding: '14px 18px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Server size={18} style={{ color: 'var(--primary)' }} />
-            <strong style={{ fontSize: '0.95rem' }}>État des infrastructures et passerelles :</strong>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
-              <span className="status-dot online" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
-              <span>Mobile Money CI (Wave, Orange, MTN) : <strong>Opérationnel</strong></span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
-              <span className="status-dot online" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
-              <span>Streaming RTMPS/HLS : <strong>Actif (~22ms)</strong></span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
-              <span className="status-dot online" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
-              <span>PostgreSQL RLS : <strong>Sécurisé</strong></span>
-            </div>
-          </div>
-        </div>
+      <div className="card" style={{ marginBottom: 20, padding: '14px 18px' }} role="status">
+        <Server size={16} aria-hidden="true" />{' '}
+        {overview.isFetching || metrics.isFetching || payments.isFetching ? 'Actualisation des données…'
+          : overview.isError || metrics.isError || payments.isError || !m ? 'Certaines données sont indisponibles.'
+          : `Dernière actualisation des indicateurs à ${new Date(metrics.dataUpdatedAt).toLocaleTimeString('fr-FR')}`}
       </div>
 
       {/* Grille principale des KPIs */}
       <div className="kpi-grid">
         <KpiCard
           label="Églises actives"
-          value={formatNumber(m?.total_active_churches)}
-          hint={m?.total_suspended_churches ? `${m.total_suspended_churches} suspendue(s)` : 'Toutes actives'}
+          value={m ? formatNumber(m.total_active_churches) : '—'}
+          hint={m?.total_suspended_churches != null ? `${m.total_suspended_churches} suspendue(s)` : undefined}
           icon={<Building2 size={18} />}
           loading={metrics.isLoading}
         />
         <KpiCard
           label="Utilisateurs totaux"
-          value={formatNumber(m?.total_users)}
+          value={m ? formatNumber(m.total_users) : '—'}
           icon={<Users size={18} />}
           loading={metrics.isLoading}
           tone="midnight"
         />
         <KpiCard
           label="Abonnements actifs"
-          value={formatNumber(m?.active_subscriptions)}
-          hint={`${m?.trial_subscriptions ?? 0} en période d’essai`}
+          value={m ? formatNumber(m.active_subscriptions) : '—'}
+          hint={m ? `${m.trial_subscriptions ?? 0} en période d’essai` : undefined}
           icon={<CreditCard size={18} />}
           loading={metrics.isLoading}
           tone="success"
         />
         <KpiCard
           label="Revenus encaissés"
-          value={currency === 'XOF' ? formatMoney(m?.total_revenue_xof ?? 0, 'XOF') : formatMoney(m?.total_revenue_eur ?? 0, 'EUR')}
-          hint={currency === 'XOF' ? `+ ${formatMoney(m?.total_revenue_eur ?? 0, 'EUR')}` : `soit ${formatMoney(m?.total_revenue_xof ?? 0, 'XOF')}`}
+          value={payments.isSuccess ? formatMoney(revenueTotal, currency) : '—'}
+          hint={periods[period]}
           icon={<Wallet size={18} />}
-          loading={metrics.isLoading}
+          loading={payments.isLoading}
           tone="success"
         />
         <KpiCard
           label="Alertes ouvertes"
-          value={formatNumber(m?.pending_alerts_count)}
+          value={m ? formatNumber(m.pending_alerts_count) : '—'}
           icon={<TriangleAlert size={18} />}
           loading={metrics.isLoading}
           tone={Number(m?.pending_alerts_count) > 0 ? 'danger' : 'midnight'}
         />
         <KpiCard
           label="Tickets support"
-          value={formatNumber(m?.open_tickets_count)}
+          value={m ? formatNumber(m.open_tickets_count) : '—'}
           icon={<Headphones size={18} />}
           loading={metrics.isLoading}
           tone={Number(m?.open_tickets_count) > 0 ? 'gold' : 'midnight'}
@@ -393,8 +286,8 @@ export const SuperDashboard: React.FC = () => {
       {/* Graphiques consolidés */}
       <div className="split" style={{ marginBottom: 20 }}>
         <Card
-          title={`Revenus mensuels (${currency})`}
-          subtitle={`Flux de trésorerie sur les 12 derniers mois`}
+          title={`${revenueTitle} (${currency})`}
+          subtitle={periods[period]}
           actions={
             <div style={{ display: 'flex', gap: 6 }}>
               {(['30d', '90d', '1y', 'all'] as PeriodFilter[]).map((p) => (
@@ -402,6 +295,7 @@ export const SuperDashboard: React.FC = () => {
                   key={p}
                   type="button"
                   className={`btn btn-xs ${period === p ? 'btn-primary' : 'btn-ghost'}`}
+                  aria-pressed={period === p}
                   onClick={() => setPeriod(p)}
                 >
                   {p === '30d' ? '30j' : p === '90d' ? '90j' : p === '1y' ? '1 an' : 'Tout'}
@@ -410,12 +304,16 @@ export const SuperDashboard: React.FC = () => {
             </div>
           }
         >
-          {overview.isLoading ? (
+          {payments.isLoading ? (
             <Skeleton height={200} />
+          ) : payments.isError ? (
+            <ErrorState error={payments.error} onRetry={() => payments.refetch()} />
+          ) : !revenue.length ? (
+            <p className="muted">Aucun encaissement dans cette devise.</p>
           ) : (
             <BarChart
               data={revenue}
-              label={`Revenus mensuels en ${currency === 'XOF' ? 'francs CFA' : 'euros'}`}
+              label={`${revenueTitle} en ${currency === 'XOF' ? 'francs CFA' : 'euros'}`}
               color="var(--chart-3)"
             />
           )}
@@ -424,7 +322,7 @@ export const SuperDashboard: React.FC = () => {
         <Card title="Abonnements par statut" subtitle="Répartition des églises clientes">
           {overview.isLoading ? (
             <Skeleton height={150} />
-          ) : subs.length ? (
+          ) : !o ? <p className="muted">Abonnements indisponibles.</p> : subs.length ? (
             <DonutChart data={subs} label="Abonnements par statut" centerLabel="abonnements" />
           ) : (
             <p className="muted">Aucun abonnement enregistré.</p>
@@ -434,10 +332,10 @@ export const SuperDashboard: React.FC = () => {
 
       <div className="split" style={{ marginBottom: 20 }}>
         <Card title="Croissance des églises" subtitle="Nouvelles adhésions mensuelles">
-          {overview.isLoading ? <Skeleton height={200} /> : <BarChart data={growth} label="Nouvelles églises par mois" />}
+          {overview.isLoading ? <Skeleton height={200} /> : !o ? <p className="muted">Croissance indisponible.</p> : <BarChart data={growth} label="Nouvelles églises par mois" />}
         </Card>
         <Card title="Répartition par formule SaaS" subtitle="Plans Découverte, Essentiel, Pro, Réseau">
-          {overview.isLoading ? <Skeleton height={150} /> : <HBarList data={plans} label="Églises par formule" color="var(--chart-2)" />}
+          {overview.isLoading ? <Skeleton height={150} /> : !o ? <p className="muted">Répartition indisponible.</p> : <HBarList data={plans} label="Églises par formule" color="var(--chart-2)" />}
         </Card>
       </div>
 
@@ -448,7 +346,8 @@ export const SuperDashboard: React.FC = () => {
           <input
             type="search"
             className="input input-sm"
-            placeholder="Filtrer les alertes et tickets par mot-clé ou nom d’église…"
+            aria-label="Filtrer les alertes et tickets récents"
+            placeholder="Filtrer les six dernières alertes et les six derniers tickets…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -466,7 +365,7 @@ export const SuperDashboard: React.FC = () => {
             </Link>
           }
         >
-          {!filteredAlerts.length ? (
+          {!o ? <p className="muted">{overview.isLoading ? 'Chargement…' : 'Alertes indisponibles.'}</p> : !filteredAlerts.length ? (
             <p className="muted">Aucune alerte en attente pour le moment.</p>
           ) : (
             <ul className="list-rows">
@@ -494,7 +393,7 @@ export const SuperDashboard: React.FC = () => {
             </Link>
           }
         >
-          {!filteredTickets.length ? (
+          {!o ? <p className="muted">{overview.isLoading ? 'Chargement…' : 'Tickets indisponibles.'}</p> : !filteredTickets.length ? (
             <p className="muted">Aucun ticket en attente d’attribution.</p>
           ) : (
             <ul className="list-rows">

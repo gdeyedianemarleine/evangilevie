@@ -2,7 +2,7 @@
   "expo": {
     "name": "Évangile Connect",
     "slug": "evangile-connect",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "newArchEnabled": true,
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,6 +16,7 @@
       "bundleIdentifier": "app.evangileconnect.mobile"
     },
     "android": {
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#14213D",
         "foregroundImage": "./assets/adaptive-icon.png"

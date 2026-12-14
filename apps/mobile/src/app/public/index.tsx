@@ -22,7 +22,7 @@ export default function PublicWelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const photoHeight = Math.max(height * 0.72, width * 0.95);
+  const photoHeight = Math.max(370, height * 0.8);
   const contentWidth = Math.min(width - 40, 520);
   const compact = width < 360;
 
@@ -117,7 +117,7 @@ export default function PublicWelcomeScreen() {
             </PressableScale>
 
             <PressableScale
-              onPress={() => router.push('/(onboarding)/intro')}
+              onPress={() => router.push('/public/discover')}
               scaleTo={0.96}
               style={styles.discover}
               accessibilityRole="link"

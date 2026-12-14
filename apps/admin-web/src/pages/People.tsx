@@ -1,3 +1,4 @@
+import { contactFields, personSchema } from '../lib/personForm';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -97,7 +98,7 @@ export const ConsentBadge: React.FC<{ consents?: ContactConsent[] | null; status
 // Liste
 // --------------------------------------------------------------------
 export const People: React.FC = () => {
-  const { churchId } = useChurch();
+  const { churchId, permissions } = useChurch();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -121,7 +122,7 @@ export const People: React.FC = () => {
     if (or) q = q.or(or);
     if (status) q = q.eq('follow_up_status', status);
     if (campaign) q = q.eq('campaign_id', campaign);
-    if (consent === 'active') q = q.eq('contact_consents.consent_given', true).is('contact_consents.revoked_at', null);
+    if (consent === 'active') q = q.not('follow_up_status', 'in', '(stopped_by_person,to_delete)').eq('contact_consents.consent_given', true).is('contact_consents.revoked_at', null);
     if (consent === 'revoked') q = q.eq('follow_up_status', 'stopped_by_person');
     return q;
   };
@@ -142,6 +143,7 @@ export const People: React.FC = () => {
   const campaignName = useMemo(() => new Map((campaigns.data ?? []).map((c) => [c.id, c.title])), [campaigns.data]);
 
   const onExport = async () => {
+    if (!permissions.exportData) return;
     setExporting(true);
     try {
       // Minimisation : l'export ne contient ni téléphone, ni e-mail, ni notes.
@@ -155,7 +157,7 @@ export const People: React.FC = () => {
         { header: 'Nom', value: (r) => r.last_name },
         { header: 'Secteur', value: (r) => r.general_area },
         { header: 'Statut de suivi', value: (r) => labelOf(FOLLOW_UP_STATUS, r.follow_up_status).label },
-        { header: 'Consentement', value: (r) => consentState(r.contact_consents) },
+        { header: 'Consentement', value: (r) => r.follow_up_status === 'stopped_by_person' ? 'revoked' : consentState(r.contact_consents) },
         { header: 'Campagne', value: (r) => (r.campaign_id ? campaignName.get(r.campaign_id) ?? '' : '') },
         { header: 'Enregistré le', value: (r) => formatDate(r.created_at) },
       ]);
@@ -183,12 +185,12 @@ export const People: React.FC = () => {
         subtitle="Fiches minimales, consentement explicite et révocable. Aucun contact sans consentement actif."
         actions={
           <>
-            <Button variant="secondary" icon={<Download size={16} />} onClick={onExport} loading={exporting}>
+            {permissions.exportData && <Button variant="secondary" icon={<Download size={16} />} onClick={onExport} loading={exporting}>
               Exporter CSV
-            </Button>
-            <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
+            </Button>}
+            {permissions.recordEncounter && <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
               Nouvelle fiche
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -203,6 +205,15 @@ export const People: React.FC = () => {
           onChange={(e) => setCampaign(e.target.value)}
           options={[{ value: '', label: 'Toutes les campagnes' }, ...(campaigns.data ?? []).map((c) => ({ value: c.id, label: c.title }))]}
         />
+        {(search || status || consent || campaign) && (
+          <Button variant="secondary" onClick={() => {
+            setSearch('');
+            setStatus('');
+            setConsent('');
+            setCampaign('');
+            setPage(1);
+          }}>Effacer les filtres</Button>
+        )}
       </Toolbar>
 
       {list.isLoading ? (
@@ -214,7 +225,7 @@ export const People: React.FC = () => {
           icon={<UserCheck size={26} />}
           title={term || status || consent || campaign ? 'Aucun résultat' : 'Aucune personne rencontrée'}
           description={term || status || consent || campaign ? 'Modifiez vos filtres de recherche.' : 'Les fiches créées depuis l’application mobile ou ici apparaîtront dans cette liste.'}
-          action={<Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>Nouvelle fiche</Button>}
+          action={permissions.recordEncounter && <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>Nouvelle fiche</Button>}
         />
       ) : (
         <>
@@ -278,8 +289,8 @@ export const People: React.FC = () => {
         </>
       )}
 
-      <PersonFormModal open={creating} onClose={() => setCreating(false)} onCreated={(id) => openPerson(id)} />
-      {selectedId && <PersonSheet personId={selectedId} onClose={() => openPerson(null)} />}
+      <PersonFormModal key={String(creating)} open={permissions.recordEncounter && creating} onClose={() => setCreating(false)} onCreated={(id) => openPerson(id)} />
+      {selectedId && <PersonSheet key={selectedId} personId={selectedId} onClose={() => openPerson(null)} />}
     </>
   );
 };
@@ -287,33 +298,6 @@ export const People: React.FC = () => {
 // --------------------------------------------------------------------
 // Création / modification d'une fiche
 // --------------------------------------------------------------------
-const personSchema = z
-  .object({
-    first_name: z.string().trim().min(1, 'Un prénom ou surnom est requis.').max(100),
-    last_name: z.string().trim().max(100).optional(),
-    phone: z
-      .string()
-      .trim()
-      .max(50)
-      .regex(/^[+0-9 ().-]*$/, 'Numéro invalide.')
-      .optional(),
-    email: z.string().trim().email('E-mail invalide.').max(255).optional().or(z.literal('')),
-    general_area: z.string().trim().max(255).optional(),
-    campaign_id: z.string().optional(),
-    assigned_to: z.string().optional(),
-    follow_up_status: z.string().optional(),
-    notes: z.string().trim().max(1000).optional(),
-    consent_given: z.boolean(),
-    channels: z.array(z.string()),
-  })
-  .refine((v) => !v.consent_given || v.channels.length > 0, {
-    path: ['channels'],
-    message: 'Sélectionnez au moins un canal autorisé.',
-  })
-  .refine((v) => v.consent_given || (!v.phone && !v.email), {
-    path: ['consent_given'],
-    message: 'Sans consentement, aucune coordonnée ne doit être enregistrée (minimisation).',
-  });
 type PersonForm = z.infer<typeof personSchema>;
 
 const PersonFormModal: React.FC<{
@@ -326,6 +310,11 @@ const PersonFormModal: React.FC<{
   const toast = useToast();
   const qc = useQueryClient();
   const isEdit = !!person;
+  const channels = person && !person.anonymized_at && canContact(person, person.contact_consents)
+    ? latestConsent(person.contact_consents)?.channels_authorized ?? []
+    : [];
+  const permitted = contactFields(channels);
+  const stopped = person && ['stopped_by_person', 'to_delete'].includes(person.follow_up_status);
   const campaigns = useQuery({ queryKey: qk.campaignOptions(churchId), queryFn: () => fetchCampaignOptions(churchId), enabled: open });
   const members = useQuery({ queryKey: qk.memberOptions(churchId), queryFn: () => fetchMemberOptions(churchId), enabled: open });
 
@@ -334,18 +323,25 @@ const PersonFormModal: React.FC<{
     values: {
       first_name: person?.first_name ?? '',
       last_name: person?.last_name ?? '',
-      phone: person?.phone ?? '',
-      email: person?.email ?? '',
+      phone: permitted.phone ? person?.phone ?? '' : '',
+      email: permitted.email ? person?.email ?? '' : '',
       general_area: person?.general_area ?? '',
       campaign_id: person?.campaign_id ?? '',
       assigned_to: person?.assigned_to ?? '',
       follow_up_status: person?.follow_up_status ?? 'none',
       notes: person?.notes ?? '',
-      consent_given: isEdit ? true : false,
-      channels: [],
+      consent_given: channels.length > 0,
+      channels,
     },
   });
   const consentGiven = form.watch('consent_given');
+  const selected = contactFields(consentGiven ? form.watch('channels') : []);
+  const { setValue } = form;
+  useEffect(() => {
+    if (!consentGiven) setValue('channels', []);
+    if (!selected.phone) setValue('phone', '');
+    if (!selected.email) setValue('email', '');
+  }, [consentGiven, selected.phone, selected.email, setValue]);
   const errors = form.formState.errors;
 
   const mutation = useMutation({
@@ -364,8 +360,14 @@ const PersonFormModal: React.FC<{
         const rows = unwrap(
           await supabase
             .from('evangelized_people')
-            .update({ ...payload, follow_up_status: v.follow_up_status || person.follow_up_status })
+            .update({
+              ...payload,
+              ...(permitted.phone ? {} : { phone: undefined }),
+              ...(permitted.email ? {} : { email: undefined }),
+              ...(!stopped && v.follow_up_status !== person.follow_up_status ? { follow_up_status: v.follow_up_status } : {}),
+            })
             .eq('id', person.id)
+            .is('anonymized_at', null)
             .eq('church_id', churchId)
             .select('id'),
         ) as { id: string }[];
@@ -377,7 +379,7 @@ const PersonFormModal: React.FC<{
     onSuccess: (id) => {
       toast.success(isEdit ? 'Fiche mise à jour.' : 'Fiche créée.');
       qc.invalidateQueries({ queryKey: qk.people(churchId) });
-      qc.invalidateQueries({ queryKey: qk.person(id) });
+      qc.invalidateQueries({ queryKey: qk.person(churchId, id) });
       qc.invalidateQueries({ queryKey: ['dashboard', churchId] });
       form.reset();
       onClose();
@@ -448,10 +450,10 @@ const PersonFormModal: React.FC<{
           <p className="form-section-title">Coordonnées {isEdit ? '' : '(uniquement avec consentement)'}</p>
           <div className="grid-2">
             <Field label="Téléphone" htmlFor="p-phone" error={errors.phone?.message}>
-              <input id="p-phone" className="input" inputMode="tel" disabled={!isEdit && !consentGiven} {...form.register('phone')} />
+              <input id="p-phone" className="input" inputMode="tel" disabled={!selected.phone} {...form.register('phone')} />
             </Field>
             <Field label="E-mail" htmlFor="p-email" error={errors.email?.message}>
-              <input id="p-email" type="email" className="input" disabled={!isEdit && !consentGiven} {...form.register('email')} />
+              <input id="p-email" type="email" className="input" disabled={!selected.email} {...form.register('email')} />
             </Field>
           </div>
         </div>
@@ -482,7 +484,7 @@ const PersonFormModal: React.FC<{
           </div>
           {isEdit && (
             <Field label="Statut de suivi" htmlFor="p-status" hint="Le statut « Arrêté par la personne » est posé automatiquement au retrait du consentement.">
-              <select id="p-status" className="input" {...form.register('follow_up_status')}>
+              <select id="p-status" disabled={!!stopped} className="input" {...form.register('follow_up_status')}>
                 {Object.entries(FOLLOW_UP_STATUS)
                   .filter(([k]) => !['stopped_by_person', 'to_delete'].includes(k) || k === person?.follow_up_status)
                   .map(([value, v]) => (
@@ -506,7 +508,7 @@ const PersonFormModal: React.FC<{
 // Fiche détaillée (tiroir)
 // --------------------------------------------------------------------
 const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ personId, onClose }) => {
-  const { churchId, isChurchAdmin, userId } = useChurch();
+  const { churchId, permissions, isChurchAdmin, userId } = useChurch();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -517,7 +519,7 @@ const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ pers
   const [completing, setCompleting] = useState<FollowUp | null>(null);
 
   const q = useQuery({
-    queryKey: qk.person(personId),
+    queryKey: qk.person(churchId, personId),
     queryFn: async () => {
       const [p, f] = await Promise.all([
         supabase
@@ -537,7 +539,7 @@ const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ pers
   const memberName = (id?: string | null) => (id ? members.data?.find((m) => m.user_id === id)?.label ?? 'Membre' : '—');
 
   const invalidate = () => {
-    qc.invalidateQueries({ queryKey: qk.person(personId) });
+    qc.invalidateQueries({ queryKey: qk.person(churchId, personId) });
     qc.invalidateQueries({ queryKey: qk.people(churchId) });
     qc.invalidateQueries({ queryKey: qk.followUps(churchId) });
     qc.invalidateQueries({ queryKey: ['dashboard', churchId] });
@@ -638,8 +640,8 @@ const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ pers
                 { label: 'Prénom', value: person.first_name },
                 { label: 'Nom', value: person.last_name },
                 { label: 'Secteur', value: person.general_area },
-                { label: 'Téléphone', value: contactable ? person.phone : person.phone ? 'Masqué (pas de consentement actif)' : '—' },
-                { label: 'E-mail', value: contactable ? person.email : person.email ? 'Masqué (pas de consentement actif)' : '—' },
+                { label: 'Téléphone', value: contactable && contactFields(last?.channels_authorized ?? []).phone ? person.phone : person.phone ? 'Masqué (canal non autorisé)' : '—' },
+                { label: 'E-mail', value: contactable && contactFields(last?.channels_authorized ?? []).email ? person.email : person.email ? 'Masqué (canal non autorisé)' : '—' },
                 { label: 'Accompagnateur', value: memberName(person.assigned_to) },
                 { label: 'Enregistrée par', value: memberName(person.recorded_by) },
                 { label: 'Enregistrée le', value: formatDateTime(person.created_at) },
@@ -708,9 +710,9 @@ const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ pers
           {tab === 'follow' && (
             <>
               <div>
-                <Button icon={<CalendarPlus size={16} />} disabled={!contactable} onClick={() => setPlanOpen(true)} title={!contactable ? 'Consentement actif requis' : undefined}>
+                {permissions.planFollowUp && <Button icon={<CalendarPlus size={16} />} disabled={!contactable} onClick={() => setPlanOpen(true)} title={!contactable ? 'Consentement actif requis' : undefined}>
                   Planifier un suivi
-                </Button>
+                </Button>}
               </div>
               {q.data?.followUps.length === 0 ? (
                 <p className="muted">Aucun suivi pour le moment.</p>
@@ -749,10 +751,11 @@ const PersonSheet: React.FC<{ personId: string; onClose: () => void }> = ({ pers
             </>
           )}
 
-          <PersonFormModal open={editing} onClose={() => setEditing(false)} person={person} />
-          <ConsentModal open={consentOpen} onClose={() => setConsentOpen(false)} personId={person.id} initial={last?.revoked_at ? [] : last?.channels_authorized ?? []} onDone={invalidate} />
+          <PersonFormModal key={String(editing)} open={editing} onClose={() => setEditing(false)} person={person} />
+          <ConsentModal key={String(consentOpen) + person.id} open={consentOpen} onClose={() => setConsentOpen(false)} personId={person.id} initial={contactable ? last?.channels_authorized ?? [] : []} onDone={invalidate} />
           <PlanFollowUpModal
-            open={planOpen}
+            key={String(planOpen) + person.id + (last?.id ?? '')}
+            open={permissions.planFollowUp && planOpen}
             onClose={() => setPlanOpen(false)}
             person={person}
             channels={last?.channels_authorized ?? []}
@@ -799,7 +802,7 @@ const ConsentModal: React.FC<{ open: boolean; onClose: () => void; personId: str
     <Modal
       open={open}
       onClose={onClose}
-      title="Enregistrer le consentement"
+      title={initial.length ? 'Modifier les canaux' : 'Enregistrer le consentement'}
       size="sm"
       footer={
         <>
@@ -813,6 +816,7 @@ const ConsentModal: React.FC<{ open: boolean; onClose: () => void; personId: str
       }
     >
       <form id="consent-form" className="form-stack" noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))}>
+        {initial.length > 0 && <p>Ce nouvel accord remplace le précédent. Les suivis devenus incompatibles seront annulés.</p>}
         <fieldset className="field">
           <legend className="field-label">Canaux autorisés par la personne</legend>
           <div className="check-grid">
@@ -840,7 +844,10 @@ const ConsentModal: React.FC<{ open: boolean; onClose: () => void; personId: str
 // --------------------------------------------------------------------
 const planSchema = z.object({
   action_type: z.enum(['call', 'message', 'visit', 'prayer', 'bible_study']),
-  scheduled_date: z.string().min(1, 'Date requise.'),
+  scheduled_date: z.string().min(1, 'Date requise.').refine((date) => {
+    const iso = fromDateTimeLocal(date);
+    return iso && Date.parse(iso) > Date.now();
+  }, 'Choisissez une date et une heure futures.'),
   assigned_to: z.string().optional(),
   result_notes: z.string().trim().max(500).optional(),
 });
@@ -857,13 +864,14 @@ const PlanFollowUpModal: React.FC<{
   const members = useQuery({ queryKey: qk.memberOptions(churchId), queryFn: () => fetchMemberOptions(churchId), enabled: open });
   const form = useForm<z.infer<typeof planSchema>>({
     resolver: zodResolver(planSchema),
-    defaultValues: { action_type: 'call', scheduled_date: '', assigned_to: person.assigned_to ?? userId, result_notes: '' },
+    defaultValues: { action_type: (Object.keys(FOLLOW_UP_ACTION) as FollowUp['action_type'][]).find((a) => actionAllowed(a, channels)), scheduled_date: '', assigned_to: person.assigned_to ?? userId, result_notes: '' },
   });
   const action = form.watch('action_type');
   const allowed = actionAllowed(action, channels);
 
   const m = useMutation({
     mutationFn: async (v: z.infer<typeof planSchema>) => {
+      if (!canContact(person, person.contact_consents) || person.anonymized_at) throw new Error('Consentement inactif.');
       if (!actionAllowed(v.action_type, channels)) throw new Error('Ce canal n’est pas autorisé par la personne.');
       const iso = fromDateTimeLocal(v.scheduled_date);
       if (!iso) throw new Error('Date invalide.');
@@ -878,9 +886,6 @@ const PlanFollowUpModal: React.FC<{
           status: 'pending',
         }),
       );
-      if (['none', 'accepted', 'to_plan'].includes(person.follow_up_status)) {
-        await supabase.from('evangelized_people').update({ follow_up_status: 'planned' }).eq('id', person.id).eq('church_id', churchId);
-      }
     },
     onSuccess: () => {
       toast.success('Suivi planifié.');

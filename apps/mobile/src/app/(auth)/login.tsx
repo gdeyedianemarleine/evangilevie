@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Mail, Phone, AlertCircle, RefreshCw } from '../../components/icons';
-import { signInWithPassword, startDiscoverySession } from '../../lib/auth';
+import { signInWithPassword } from '../../lib/auth';
 import { toUserMessage } from '../../lib/errors';
 import { emailLoginSchema, phoneLoginSchema } from '../../lib/schemas';
 import { AuthShell } from '../../components/auth/AuthShell';
@@ -25,7 +25,6 @@ export default function LoginScreen() {
     control,
     handleSubmit,
     reset,
-    getValues,
     formState: { errors },
   } = useForm<{ identifier: string; password: string }>({
     resolver: zodResolver(currentSchema),
@@ -39,16 +38,6 @@ export default function LoginScreen() {
     setAuthMode(mode);
     setErrorMessage(null);
     reset({ identifier: '', password: '' });
-  };
-
-  const handleContinueDiscovery = async () => {
-    const id = getValues('identifier')?.trim() || 'disciple@evangileconnect.org';
-    const isEmail = id.includes('@');
-    await startDiscoverySession({
-      email: isEmail ? id : undefined,
-      phone: isEmail ? undefined : id,
-    });
-    router.replace('/(auth)/loading-session');
   };
 
   const onSubmit = async (data: { identifier: string; password: string }) => {
@@ -134,11 +123,11 @@ export default function LoginScreen() {
                     <PressableScale
                       scaleTo={0.94}
                       style={styles.discoveryBtn}
-                      onPress={handleContinueDiscovery}
+                      onPress={() => router.replace('/public')}
                       accessibilityRole="button"
-                      accessibilityLabel="Continuer en mode découverte"
+                      accessibilityLabel="Découvrir l’espace public"
                     >
-                      <Text style={styles.discoveryText}>Continuer en mode découverte</Text>
+                      <Text style={styles.discoveryText}>Découvrir l’espace public</Text>
                     </PressableScale>
                   </View>
                 </View>

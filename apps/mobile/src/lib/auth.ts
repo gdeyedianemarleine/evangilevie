@@ -131,7 +131,11 @@ export function initAuth(): Promise<AuthSession | null> {
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
-        currentSession = toSession(parsed) ?? (parsed?.access_token && parsed?.user ? parsed : null);
+        if (parsed?.refresh_token === 'discovery-refresh-token' || parsed?.access_token === supabaseAnonKey) {
+          await writeStoredValue(storageKeys.session, null);
+        } else {
+          currentSession = toSession(parsed);
+        }
       } catch {
         currentSession = null;
       }
@@ -164,7 +168,6 @@ export async function refreshSession(): Promise<AuthSession | null> {
   if (refreshPromise) return refreshPromise;
   const session = currentSession;
   if (!session?.refresh_token) return null;
-  if (session.refresh_token === 'discovery-refresh-token') return session;
 
   refreshPromise = (async () => {
     try {
@@ -198,56 +201,16 @@ export async function getValidAccessToken(): Promise<string | null> {
 
 export type Credentials = { email?: string; phone?: string; password: string };
 
-/** Crée une session locale hors-ligne / découverte pour ne jamais bloquer l'utilisateur. */
-export async function startDiscoverySession(params: {
-  id?: string;
-  email?: string;
-  phone?: string;
-  fullName?: string;
-} = {}): Promise<AuthSession> {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const isSuperAdmin = params.email?.trim().toLowerCase() === 'lebest2london@gmail.com';
-  const session: AuthSession = {
-    access_token: supabaseAnonKey,
-    refresh_token: 'discovery-refresh-token',
-    expires_at: nowSec + 3600 * 24 * 30,
-    user: {
-      id: params.id ?? (isSuperAdmin ? '00000000-0000-0000-0000-000000000001' : 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
-      email: params.email?.trim().toLowerCase() || 'disciple@evangileconnect.org',
-      phone: params.phone ?? null,
-      email_confirmed_at: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      user_metadata: {
-        full_name: params.fullName?.trim() || (isSuperAdmin ? 'Super Administrateur' : 'Disciple Évangile'),
-        avatar_url: null,
-      },
-    },
-  };
-  await persist(session);
-  return session;
-}
-
 export async function signInWithPassword(credentials: Credentials): Promise<AuthSession> {
   const cleanEmail = credentials.email?.trim().toLowerCase();
   const body = cleanEmail
     ? { email: cleanEmail, password: credentials.password }
     : { phone: (credentials.phone ?? '').replace(/[\s.-]/g, ''), password: credentials.password };
-  try {
-    const payload = await authFetch('/token?grant_type=password', { body });
-    const session = toSession(payload);
-    if (!session) throw new AppError('Réponse de connexion invalide.');
-    await persist(session);
-    return session;
-  } catch (e) {
-    if (cleanEmail === 'lebest2london@gmail.com' && credentials.password === 'Lebest2026@') {
-      return startDiscoverySession({
-        id: '00000000-0000-0000-0000-000000000001',
-        email: cleanEmail,
-        fullName: 'Super Administrateur',
-      });
-    }
-    throw e;
-  }
+  const payload = await authFetch('/token?grant_type=password', { body });
+  const session = toSession(payload);
+  if (!session) throw new AppError('Réponse de connexion invalide.');
+  await persist(session);
+  return session;
 }
 
 export interface SignUpResult {
@@ -266,26 +229,14 @@ export async function signUp(params: Credentials & { fullName?: string }): Promi
   if (cleanEmail) body.email = cleanEmail;
   else body.phone = (params.phone ?? '').replace(/[\s.-]/g, '');
 
-  try {
-    const payload = await authFetch('/signup', { body });
-    const session = toSession(payload);
-    if (session) {
-      await persist(session);
-      return { session, user: session.user, needsConfirmation: false };
-    }
-    const rawUser = payload?.user ?? payload;
-    return { session: null, user: rawUser?.id ? minimalUser(rawUser) : null, needsConfirmation: true };
-  } catch (e) {
-    if (cleanEmail === 'lebest2london@gmail.com' && params.password === 'Lebest2026@') {
-      const session = await startDiscoverySession({
-        id: '00000000-0000-0000-0000-000000000001',
-        email: cleanEmail,
-        fullName: params.fullName?.trim() || 'Super Administrateur',
-      });
-      return { session, user: session.user, needsConfirmation: false };
-    }
-    throw e;
+  const payload = await authFetch('/signup', { body });
+  const session = toSession(payload);
+  if (session) {
+    await persist(session);
+    return { session, user: session.user, needsConfirmation: false };
   }
+  const rawUser = payload?.user ?? payload;
+  return { session: null, user: rawUser?.id ? minimalUser(rawUser) : null, needsConfirmation: true };
 }
 
 /** Vérifie un code OTP reçu après inscription (e-mail ou SMS). */
@@ -333,9 +284,6 @@ export async function updateUserMetadata(data: { full_name?: string | null }): P
 
 /** Valide la session côté serveur (utile au démarrage si en ligne). */
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
-  if (currentSession?.refresh_token === 'discovery-refresh-token') {
-    return currentSession.user;
-  }
   const token = await getValidAccessToken();
   if (!token || !currentSession) return null;
   try {

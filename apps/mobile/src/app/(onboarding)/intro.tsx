@@ -5,9 +5,11 @@
 // « Passer » et flèche ronde ; « Commencer → » sur le dernier écran.
 // ====================================================================
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
+  ScrollView,
+  Platform,
   Image,
   ImageSourcePropType,
   NativeScrollEvent,
@@ -85,12 +87,27 @@ const CURVE = 34;
 export default function OnboardingIntroScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width: viewport, height } = useWindowDimensions();
+  const width = Math.min(600, viewport);
   const listRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;
 
-  const photoHeight = Math.round(height * 0.5);
+  const photoHeight = Math.max(156, Math.min(width, Math.round(height * 0.48), height - insets.bottom - 390));
+  const navigate = (next: number) => {
+    setIndex(next);
+    listRef.current?.scrollToOffset({ offset: next * width, animated: true });
+  };
+
+  // Après rotation, conserver la page et recalculer sa position.
+  const current = useRef(index);
+  current.current = index;
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      listRef.current?.scrollToOffset({ offset: current.current * width, animated: false }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [width]);
   const compact = height < 700;
 
   const finish = useCallback(async () => {
@@ -103,19 +120,19 @@ export default function OnboardingIntroScreen() {
       finish();
       return;
     }
-    listRef.current?.scrollToIndex({ index: index + 1, animated: true });
+    navigate(index + 1);
   };
 
   const onMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (next !== index) setIndex(next);
+    if (next >= 0 && next < SLIDES.length && next !== index) setIndex(next);
   };
 
   const renderSlide = ({ item, index: i }: { item: Slide; index: number }) => {
     const { Icon } = item;
     return (
-      <View style={{ width, height }}>
-        <Image source={item.image} style={{ width, height: photoHeight + CURVE }} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <ScrollView style={{ width }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
+        <Image source={item.image} style={{ width, height: photoHeight }} resizeMode="cover" accessibilityIgnoresInvertColors />
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 70 }} pointerEvents="none">
           <GradientFill
             direction="vertical"
@@ -130,7 +147,7 @@ export default function OnboardingIntroScreen() {
         </Text>
 
         {/* Carte blanche au bord supérieur bombé */}
-        <View style={[styles.card, { top: photoHeight - CURVE }]}>
+        <View style={{ marginTop: -CURVE }}>
           <Svg width={width} height={CURVE + 1} viewBox={`0 0 ${width} ${CURVE + 1}`} style={styles.curve}>
             <Path d={`M0 ${CURVE} C${width * 0.3} ${CURVE} ${width * 0.32} 0 ${width / 2} 0 C${width * 0.68} 0 ${width * 0.7} ${CURVE} ${width} ${CURVE} L${width} ${CURVE + 1} L0 ${CURVE + 1} Z`} fill={colors.canvas} />
           </Svg>
@@ -161,23 +178,26 @@ export default function OnboardingIntroScreen() {
             </View>
           </View>
         </View>
-      </View>
+      </ScrollView>
     );
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { width, alignSelf: 'center' }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <FlatList
         ref={listRef}
         data={SLIDES}
         keyExtractor={(s) => s.key}
         renderItem={renderSlide}
+        style={{ flex: 1 }}
         horizontal
         pagingEnabled
         bounces={false}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumEnd}
+        onScroll={Platform.OS === 'web' ? onMomentumEnd : undefined}
+        scrollEventThrottle={32}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
       />
 
@@ -186,6 +206,11 @@ export default function OnboardingIntroScreen() {
           <Text style={styles.skip}>Passer</Text>
         </PressableScale>
 
+        {index > 0 && (
+          <PressableScale onPress={() => navigate(index - 1)} accessibilityRole="button" accessibilityLabel="Écran précédent" style={styles.previous}>
+            <ArrowRight size={20} color={colors.primary} style={{ transform: [{ rotate: '180deg' }] }} />
+          </PressableScale>
+        )}
         <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {SLIDES.map((s, i) => (
             <View key={s.key} style={[styles.dot, i === index && styles.dotActive]} />
@@ -221,7 +246,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
-  card: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  previous: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   curve: { marginBottom: -1 },
   cardBody: {
     flex: 1,
@@ -295,14 +320,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    paddingTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 22,
+    paddingHorizontal: 14,
   },
   skip: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.primary },
   dots: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
@@ -322,7 +344,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     height: 52,
-    paddingHorizontal: 22,
+    paddingHorizontal: 12,
     borderRadius: 26,
     backgroundColor: colors.primary,
     elevation: 4,

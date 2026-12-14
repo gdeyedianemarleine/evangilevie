@@ -73,8 +73,8 @@ export const AuthShell: React.FC<AuthShellProps> = ({
           showsVerticalScrollIndicator={false}
         >
           {/* En-tête photo */}
-          <View style={[styles.hero, { height: heroHeight }]}>
-            <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <View style={[styles.hero, { minHeight: heroHeight }]}>
+            <Image source={image} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" accessibilityIgnoresInvertColors />
             <GradientFill
               direction="vertical"
               stops={[
@@ -86,7 +86,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
             <View style={[styles.heroInner, { paddingTop: insets.top + 8 }]}>
               <View style={styles.heroTop}>
                 {hideBack ? (
-                  <View style={styles.backBtn} />
+                  <View style={[styles.backBtn, { backgroundColor: "transparent" }]} />
                 ) : (
                   <PressableScale
                     onPress={handleBack}
@@ -102,7 +102,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
                   <BrandMark size={compact ? 38 : 44} />
                   <BrandWordmark tone="light" size={compact ? 20 : 22} layout="inline" align="left" />
                 </View>
-                <View style={styles.backBtn} />
+                <View style={[styles.backBtn, { backgroundColor: "transparent" }]} />
               </View>
 
               <AnimatedEntrance direction="up" distance={12}>
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   scroll: { flexGrow: 1, backgroundColor: colors.canvas },
   hero: { width: '100%', backgroundColor: NIGHT, overflow: 'hidden' },
-  heroInner: { flex: 1, paddingHorizontal: 16, paddingBottom: 40, justifyContent: 'space-between' },
+  heroInner: { flexGrow: 1, gap: 12, paddingHorizontal: 16, paddingBottom: 40, justifyContent: 'space-between' },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   backBtn: {
     width: 44,

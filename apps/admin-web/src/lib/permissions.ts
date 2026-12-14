@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<ChurchRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<ChurchRole, string> = {
-  super_admin: 'Accès complet à la plateforme et à toutes les églises.',
+  super_admin: 'Administration complète de cette église. Les accès à la plateforme sont attribués séparément.',
   admin: "Administre l'église, ses membres, ses publications et sa configuration.",
   group_leader: 'Anime une équipe, publie pour son groupe et encadre le suivi.',
   member: 'Participe à la mission et accède aux enseignements de son église.',
@@ -37,6 +37,8 @@ export interface Permissions {
   createCampaign: boolean;
   createGroup: boolean;
   recordEncounter: boolean;
+  planFollowUp: boolean;
+  createReport: boolean;
   viewPeople: boolean;
   publishChurchContent: boolean;
   publishPublicContent: boolean;
@@ -53,6 +55,8 @@ const NONE: Permissions = {
   createCampaign: false,
   createGroup: false,
   recordEncounter: false,
+  planFollowUp: false,
+  createReport: false,
   viewPeople: false,
   publishChurchContent: false,
   publishPublicContent: false,
@@ -64,6 +68,8 @@ const NONE: Permissions = {
 const MEMBER: Permissions = {
   ...NONE,
   recordEncounter: true,
+  planFollowUp: true,
+  createReport: true,
   viewPeople: true,
 };
 
@@ -87,26 +93,22 @@ const ADMIN: Permissions = {
   exportData: true,
 };
 
-const SUPER_ADMIN: Permissions = {
-  ...ADMIN,
-};
+export const CREATION_RIGHTS = [
+  { id: 'people.create', field: 'recordEncounter', label: 'Enregistrer une rencontre' },
+  { id: 'followups.create', field: 'planFollowUp', label: 'Planifier un suivi' },
+  { id: 'campaigns.report', field: 'createReport', label: 'Déposer un compte rendu' },
+  { id: 'campaigns.create', field: 'createCampaign', label: 'Créer une campagne' },
+  { id: 'groups.create', field: 'createGroup', label: 'Créer un groupe' },
+] as const;
 
-export function getPermissions(role?: ChurchRole | string | null): Permissions {
-  switch (role) {
-    case 'super_admin':
-      return SUPER_ADMIN;
-    case 'admin':
-    case 'pastor':
-    case 'pasteur':
-      return ADMIN;
-    case 'group_leader':
-    case 'team_leader':
-      return GROUP_LEADER;
-    case 'member':
-      return MEMBER;
-    default:
-      return MEMBER;
+export function getPermissions(role?: string | null, denied: readonly string[] = []): Permissions {
+  const base = role === 'super_admin' || role === 'admin' ? ADMIN
+    : role === 'group_leader' ? GROUP_LEADER : role === 'member' ? MEMBER : NONE;
+  const result = { ...base };
+  for (const right of CREATION_RIGHTS) {
+    if (denied.includes(right.id)) result[right.field] = false;
   }
+  return result;
 }
 
 export function hasRole(

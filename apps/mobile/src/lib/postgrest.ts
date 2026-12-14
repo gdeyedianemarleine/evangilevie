@@ -29,6 +29,11 @@ export interface QueryError {
   isNetwork?: boolean;
 }
 
+const invalidResponse = () => ({
+  data: null,
+  error: { code: 'INVALID_RESPONSE', message: 'Réponse du serveur illisible. Actualisez les données avant de réessayer.' },
+});
+
 export interface QueryResult<T = any> {
   data: T | null;
   error: QueryError | null;
@@ -332,6 +337,7 @@ export class QueryBuilder<T = any> implements PromiseLike<QueryResult<T>> {
     const count = Number.isFinite(rawCount) ? rawCount : null;
 
     if (useHead) return { data: null, error: null, count };
+    if (response.status === 204 && this.expectSingle === 'single') return invalidResponse();
     if (response.status === 204 || response.status === 201 && !this.selectColumns) {
       return { data: (this.expectSingle ? null : []) as any, error: null, count };
     }
@@ -341,7 +347,7 @@ export class QueryBuilder<T = any> implements PromiseLike<QueryResult<T>> {
     try {
       payload = text ? JSON.parse(text) : [];
     } catch {
-      payload = [];
+      return invalidResponse();
     }
 
     if (this.expectSingle === 'maybeSingle') {
@@ -385,7 +391,7 @@ export async function rpc<T = any>(fnName: string, params: Record<string, unknow
   try {
     return { data: (text ? JSON.parse(text) : null) as T, error: null };
   } catch {
-    return { data: null, error: null };
+    return invalidResponse();
   }
 }
 

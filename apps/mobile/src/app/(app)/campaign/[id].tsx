@@ -84,6 +84,7 @@ function CampaignDetailScreen() {
   const { can, canCreateCampaign } = usePermissions();
   // Admin / pasteur : toutes les campagnes ; sinon seulement celles dont on est responsable (RLS ec_campaigns_update).
   const isAdmin = can('campaigns.manage_all');
+  const canReport = can('campaigns.report');
   const canReview = can('campaigns.review');
   const churchId = activeChurch?.id;
   const [reportOpen, setReportOpen] = useState(false);
@@ -255,7 +256,7 @@ function CampaignDetailScreen() {
                   <Button title="Je participe" size="sm" icon={<LogIn size={18} color={colors.textWhite} strokeWidth={iconStroke.regular} />} onPress={() => joinMutation.submit()} loading={joinMutation.isPending} style={styles.actionBtn} />
                 )
               ) : null}
-              <Button title="Compte rendu" size="sm" variant="outline" icon={ic(ClipboardList, colors.textPrimary, 18)} onPress={() => setReportOpen(true)} style={styles.actionBtn} />
+              {canReport && <Button title="Compte rendu" size="sm" variant="outline" icon={ic(ClipboardList, colors.textPrimary, 18)} onPress={() => setReportOpen(true)} style={styles.actionBtn} />}
             </>
           }
         />
@@ -271,7 +272,7 @@ function CampaignDetailScreen() {
           </View>
         </View>
 
-        {isOpen ? (
+        {isOpen && can('people.create') ? (
           <Button
             title="Enregistrer une rencontre"
             icon={<UserPlus size={20} color={colors.textWhite} strokeWidth={iconStroke.regular} />}
@@ -383,8 +384,8 @@ function CampaignDetailScreen() {
             icon={<FileText size={32} color={colors.textPrimary} strokeWidth={iconStroke.thin} />}
             title="Aucun compte rendu"
             message="Après la sortie, consignez les données organisationnelles (sans informations personnelles des personnes rencontrées)."
-            actionTitle="Rédiger un compte rendu"
-            onAction={() => setReportOpen(true)}
+            actionTitle={canReport ? 'Rédiger un compte rendu' : undefined}
+            onAction={canReport ? () => setReportOpen(true) : undefined}
           />
         ) : (
           reports.map((r) => (
@@ -427,7 +428,7 @@ function CampaignDetailScreen() {
       </View>
 
       <FormSheet
-        visible={reportOpen}
+        visible={canReport && reportOpen}
         title="Compte rendu d'activité"
         subtitle="Données organisationnelles uniquement."
         onClose={() => setReportOpen(false)}

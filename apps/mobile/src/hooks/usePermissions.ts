@@ -55,16 +55,17 @@ export interface UsePermissionsResult {
  * et les indicateurs historiques dérivés de cette matrice.
  */
 export function usePermissions(): UsePermissionsResult {
-  const { activeRole, activeChurch, loading } = useChurch();
+  const { activeRole, activeChurch, activeMembership, loading } = useChurch();
   const { user } = useAuth();
-  const hasChurch = Boolean(activeChurch);
+  const hasChurch = Boolean(activeChurch && activeMembership && activeMembership.user_id === user?.id);
+  const denied = activeMembership?.denied_permissions;
 
-  const can = useCallback((permission: Permission) => canFor(activeRole, permission, { hasChurch }), [activeRole, hasChurch]);
-  const canAny = useCallback((list: Permission[]) => list.some((p) => canFor(activeRole, p, { hasChurch })), [activeRole, hasChurch]);
-  const ensure = useCallback((permission: Permission) => assertCan(activeRole, permission, { hasChurch }), [activeRole, hasChurch]);
+  const can = useCallback((permission: Permission) => canFor(activeRole, permission, { hasChurch, denied }), [activeRole, hasChurch, denied]);
+  const canAny = useCallback((list: Permission[]) => list.some((p) => canFor(activeRole, p, { hasChurch, denied })), [activeRole, hasChurch, denied]);
+  const ensure = useCallback((permission: Permission) => assertCan(activeRole, permission, { hasChurch, denied }), [activeRole, hasChurch, denied]);
 
   return useMemo(() => {
-    const permissions = getPermissions(activeRole, { hasChurch });
+    const permissions = getPermissions(activeRole, { hasChurch, denied });
     const isAdmin = can('church.settings');
 
     return {
@@ -76,8 +77,8 @@ export function usePermissions(): UsePermissionsResult {
       can,
       canAny,
       ensure,
-      peopleScope: peopleScope(activeRole, { hasChurch }),
-      followUpsScope: followUpsScope(activeRole, { hasChurch }),
+      peopleScope: peopleScope(activeRole, { hasChurch, denied }),
+      followUpsScope: followUpsScope(activeRole, { hasChurch, denied }),
       permissions,
       isAdmin,
       isSuperAdmin: hasChurch && activeRole === 'super_admin',
@@ -93,5 +94,5 @@ export function usePermissions(): UsePermissionsResult {
       canViewPeople: permissions.viewPeople,
       loading: loading || !user,
     };
-  }, [activeRole, hasChurch, loading, user, can, canAny, ensure]);
+  }, [activeRole, hasChurch, denied, loading, user, can, canAny, ensure]);
 }

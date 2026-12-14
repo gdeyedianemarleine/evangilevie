@@ -58,7 +58,7 @@ import {
 } from '../icons';
 import { colors, fonts, spacing } from '../../lib/theme';
 import { useAuth } from '../../hooks/useAuth';
-import { useChurch, DEFAULT_COMMUNITY_CHURCH } from '../../hooks/useChurch';
+import { useChurch } from '../../hooks/useChurch';
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirmAction } from '../../lib/confirm';
 import { buildMenuSections, MenuEntry, MenuIconName, MenuTone } from '../../lib/menuConfig';
@@ -123,10 +123,9 @@ export const MainMenuFacebook: React.FC<{
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { profile, user, signOut } = useAuth();
-  const { activeChurch, isLambdaUser, joinChurch, leaveChurch } = useChurch();
+  const { activeChurch, isLambdaUser } = useChurch();
   const { can, hasChurch, roleBadge, peopleScope, followUpsScope, isAdmin, isGroupLeader } = usePermissions();
 
-  const [joining, setJoining] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -167,23 +166,9 @@ export const MainMenuFacebook: React.FC<{
     if (entry.href) router.push(entry.href as any);
   };
 
-  const handleJoinDemoChurch = async () => {
-    setJoining(true);
-    try {
-      await joinChurch(DEFAULT_COMMUNITY_CHURCH, 'member');
-    } finally {
-      setJoining(false);
-    }
-  };
-
-  const handleLeaveChurch = async () => {
-    const ok = await confirmAction({
-      title: "Quitter l'église active",
-      message: 'Voulez-vous repasser en fidèle indépendant (sans église rattachée) ?',
-      confirmLabel: 'Confirmer',
-      destructive: false,
-    });
-    if (ok) await leaveChurch();
+  const chooseChurch = () => {
+    onNavigate?.();
+    router.push('/(auth)/select-church');
   };
 
   const handleLogout = async () => {
@@ -284,27 +269,13 @@ export const MainMenuFacebook: React.FC<{
           <View style={styles.joinActions}>
             <PressableScale
               scaleTo={0.96}
-              onPress={handleJoinDemoChurch}
-              disabled={joining}
+              onPress={chooseChurch}
               style={styles.joinPrimaryBtn}
               accessibilityRole="button"
-              accessibilityLabel="Rejoindre l'Église Évangile de Vie"
+              accessibilityLabel="Choisir une église"
             >
               <Church size={16} color="#FFFFFF" />
-              <Text style={styles.joinPrimaryText}>{joining ? 'Connexion en cours…' : 'Rejoindre Évangile de Vie'}</Text>
-            </PressableScale>
-            <PressableScale
-              scaleTo={0.96}
-              onPress={() => {
-                onNavigate?.();
-                router.push('/(auth)/select-church' as any);
-              }}
-              style={styles.joinSecondaryBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Choisir une autre église"
-            >
-              <Search size={16} color={colors.primary} />
-              <Text style={styles.joinSecondaryText}>Choisir une église</Text>
+              <Text style={styles.joinPrimaryText}>Choisir une église</Text>
             </PressableScale>
           </View>
         </View>
@@ -354,12 +325,12 @@ export const MainMenuFacebook: React.FC<{
       {!isLambdaUser ? (
         <PressableScale
           scaleTo={0.98}
-          onPress={handleLeaveChurch}
+          onPress={chooseChurch}
           style={styles.leaveBtn}
           accessibilityRole="button"
-          accessibilityLabel="Quitter l'église active"
+          accessibilityLabel="Changer d’église"
         >
-          <Text style={styles.leaveText}>Changer / quitter l’église active</Text>
+          <Text style={styles.leaveText}>Changer d’église</Text>
         </PressableScale>
       ) : null}
 

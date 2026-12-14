@@ -80,11 +80,10 @@ export type DueBucket = 'overdue' | 'today' | 'upcoming';
 /** Classe un suivi en attente : en retard / aujourd'hui / à venir. */
 export function dueBucket(scheduledIso: string, now: Date = new Date()): DueBucket {
   const date = new Date(scheduledIso);
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startTomorrow = startToday + 86400000;
+  const startTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   const t = date.getTime();
-  if (t < startToday) return 'overdue';
-  if (t < startTomorrow) return t < now.getTime() ? 'overdue' : 'today';
+  if (t < now.getTime()) return 'overdue';
+  if (t < startTomorrow) return 'today';
   return 'upcoming';
 }
 

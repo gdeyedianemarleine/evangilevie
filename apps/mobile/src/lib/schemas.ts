@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { isValidDateInput, TIME_INPUT_REGEX } from './dates';
-import { CONTACT_CHANNELS } from './consent';
+import { allowsPhone, CONTACT_CHANNELS } from './consent';
 
 const PHONE_REGEX = /^\+?[0-9\s().-]{8,20}$/;
 
@@ -249,7 +249,13 @@ export const personSchema = z
         message: 'Sélectionnez au moins un canal de contact accepté par la personne.',
       });
     }
-    const needsPhone = d.channels.some((c) => c === 'call' || c === 'sms' || c === 'whatsapp');
+    const needsPhone = allowsPhone(d.channels);
+    if (d.consentGiven && !needsPhone && d.phone?.trim()) {
+      ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Aucun canal téléphonique autorisé.' });
+    }
+    if (d.consentGiven && !d.channels.includes('email') && d.email?.trim()) {
+      ctx.addIssue({ code: 'custom', path: ['email'], message: 'Canal e-mail non autorisé.' });
+    }
     if (d.consentGiven && needsPhone && !d.phone?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

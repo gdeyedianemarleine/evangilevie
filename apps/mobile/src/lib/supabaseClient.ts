@@ -9,12 +9,8 @@ import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-export const supabaseUrl =
-  process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://olsickdlwlsnbvlysuan.supabase.co';
-
-export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
-
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+import { supabaseUrl, supabaseAnonKey, isSupabaseConfigured } from './config';
+export { supabaseUrl, supabaseAnonKey, isSupabaseConfigured };
 
 const SESSION_STORAGE_KEY = 'evangile_supabase_session';
 
@@ -49,7 +45,7 @@ const secureStorage = {
   },
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient(supabaseUrl || 'http://localhost:54321', supabaseAnonKey || 'missing-public-key', {
   auth: {
     storage: secureStorage,
     storageKey: SESSION_STORAGE_KEY,

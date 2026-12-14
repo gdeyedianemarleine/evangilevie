@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "echo \"admin-web: tests ready\""
+    "test": "node --test tests/business.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

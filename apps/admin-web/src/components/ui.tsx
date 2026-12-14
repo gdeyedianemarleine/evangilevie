@@ -370,6 +370,9 @@ export const Pagination: React.FC<{
 // --------------------------------------------------------------------
 // Modale / tiroir (accessibles : Échap, focus initial, restauration)
 // --------------------------------------------------------------------
+const openPanels: HTMLElement[] = [];
+let originalOverflow = '';
+
 export const Modal: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -389,6 +392,9 @@ export const Modal: React.FC<{
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    if (!panel) return;
+    if (!openPanels.length) originalOverflow = document.body.style.overflow;
+    openPanels.push(panel);
     const focusables = () =>
       Array.from(
         panel?.querySelectorAll<HTMLElement>(
@@ -398,6 +404,7 @@ export const Modal: React.FC<{
     const first = focusables().find((el) => !el.classList.contains('modal-close')) ?? focusables()[0];
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (openPanels[openPanels.length - 1] !== panel) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -417,12 +424,14 @@ export const Modal: React.FC<{
       }
     };
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-      previouslyFocused?.focus?.();
+      const index = openPanels.indexOf(panel);
+      const wasTop = index === openPanels.length - 1;
+      if (index !== -1) openPanels.splice(index, 1);
+      if (!openPanels.length) document.body.style.overflow = originalOverflow;
+      if (wasTop && previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [open]);
 

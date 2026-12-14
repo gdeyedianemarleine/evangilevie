@@ -2,7 +2,7 @@
 // ÉVANGILE CONNECT — DÉMARRAGE (maquette 3)
 // Logo + nom + slogan, chargeur animé croix • Bible • couronne,
 // « Préparation de votre espace… », église illuminée au crépuscule,
-// vague or et verset Psaume 28:7. Durée minimale : 10 secondes.
+// vague or et verset Psaume 28:7.
 // ====================================================================
 
 import React, { useEffect, useRef } from 'react';
@@ -17,7 +17,7 @@ import { colors, fonts } from '../lib/theme';
 import { initAuth } from '../lib/auth';
 import { isFirstLaunch, markAsLaunched, hasCompletedOnboarding } from '../lib/onboardingStorage';
 
-const SPLASH_MIN_DURATION_MS = 10_000;
+const SPLASH_MIN_DURATION_MS = 2400;
 const NIGHT = '#0B1630';
 
 export default function SplashScreen() {
@@ -52,7 +52,7 @@ export default function SplashScreen() {
         const session = await initAuth();
         const completedOnboarding = await hasCompletedOnboarding();
 
-        const remainingTime = Math.max(0, SPLASH_MIN_DURATION_MS - (Date.now() - startTime));
+        const remainingTime = Math.max(0, (firstLaunch ? SPLASH_MIN_DURATION_MS : 0) - (Date.now() - startTime));
         if (remainingTime > 0) await new Promise((resolve) => setTimeout(resolve, remainingTime));
         if (firstLaunch) await markAsLaunched();
         if (!isMounted) return;

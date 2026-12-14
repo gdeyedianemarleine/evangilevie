@@ -68,6 +68,7 @@ export interface Profile {
 }
 
 export interface ChurchMember {
+  denied_permissions?: string[];
   id: string;
   church_id: string;
   user_id: string;
@@ -181,6 +182,7 @@ export interface EvangelizedPerson {
   consents?: ContactConsent[];
   /** Champs de la vue people_directory (si disponible) */
   consent_active?: boolean | null;
+  account_linked?: boolean;
   channels_authorized?: string[] | null;
   next_follow_up_at?: string | null;
   anonymized_at?: string | null;

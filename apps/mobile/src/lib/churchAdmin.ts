@@ -95,10 +95,21 @@ export async function getChurchMembers(churchId: string): Promise<ChurchMember[]
     church_id: m.church_id,
     user_id: m.user_id,
     role: m.role,
+    denied_permissions: m.denied_permissions,
     status: m.status,
     created_at: m.created_at,
     profile: profilesById.get(m.user_id) ?? null,
   })) as unknown as ChurchMember[];
+}
+
+export async function updateMemberRights(member: ChurchMember, denied: string[]): Promise<void> {
+  if (!member.denied_permissions || member.role === 'super_admin' || member.status !== 'active') {
+    throw new AppError('Modification des droits indisponible.');
+  }
+  const result = await supabase.from('church_members').update({ denied_permissions: denied })
+    .eq('church_id', member.church_id).eq('id', member.id).eq('role', member.role).eq('status', 'active')
+    .eq('denied_permissions', `{${member.denied_permissions.join(',')}}`).select('id').maybeSingle();
+  if (!throwIfError(result)) throw new AppError('Accès refusé ou adhésion modifiée. Actualisez la liste des membres.');
 }
 
 /** Change le rôle d'un membre (admin uniquement). */
@@ -111,7 +122,7 @@ export async function updateMemberRole(
     .from('church_members')
     .update({ role })
     .eq('church_id', churchId)
-    .eq('user_id', userId);
+    .eq('user_id', userId).neq('role', 'super_admin').select('id').single();
 
   if (error) throw error;
 }
@@ -120,9 +131,9 @@ export async function updateMemberRole(
 export async function approveMember(churchId: string, userId: string): Promise<void> {
   const { error } = await supabase
     .from('church_members')
-    .update({ status: 'active' })
+    .update({ status: 'active' }).eq('status', 'pending')
     .eq('church_id', churchId)
-    .eq('user_id', userId);
+    .eq('user_id', userId).neq('role', 'super_admin').select('id').single();
 
   if (error) throw error;
 }
@@ -133,7 +144,7 @@ export async function removeMember(churchId: string, userId: string): Promise<vo
     .from('church_members')
     .delete()
     .eq('church_id', churchId)
-    .eq('user_id', userId);
+    .eq('user_id', userId).neq('role', 'super_admin').select('id').single();
 
   if (error) throw error;
 }

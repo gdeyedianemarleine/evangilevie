@@ -105,7 +105,7 @@ export function isActionAllowed(consents: ConsentLike[] | null | undefined, acti
   // Aligné sur le backend : message -> sms / whatsapp / email ; visit -> visit ; call -> call.
   if (action === 'message') return allowed.includes('sms') || allowed.includes('whatsapp') || allowed.includes('email');
   const required = requiredChannelForAction(action);
-  return required ? allowed.includes(required) : true;
+  return required ? allowed.includes(required) : action === 'prayer' || action === 'bible_study';
 }
 
 /** Normalise un numéro pour un lien tel:/wa.me (chiffres et + initial). */
@@ -113,5 +113,10 @@ export function sanitizePhone(phone: string | null | undefined): string {
   if (!phone) return '';
   const trimmed = phone.trim();
   const digits = trimmed.replace(/[^0-9]/g, '');
+  if (!digits) return '';
   return trimmed.startsWith('+') ? `+${digits}` : digits;
+}
+
+export function allowsPhone(channels: readonly string[]): boolean {
+  return channels.some((channel) => ['call', 'sms', 'whatsapp'].includes(channel));
 }

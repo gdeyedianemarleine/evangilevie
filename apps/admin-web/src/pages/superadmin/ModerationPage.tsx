@@ -22,8 +22,8 @@ export const ModerationPage: React.FC = () => {
   });
   const hide = useMutation({
     mutationFn: async ({ m, reason }: { m: Row; reason?: string }) => {
-      const rows = unwrap(await supabase.from('live_chat_messages').update({ is_hidden: true, is_moderated: true }).eq('id', m.id).select('id')) as unknown[];
-      if (!rows.length) throw new DataError('Modération refusée : la politique RLS actuelle réserve cette action aux administrateurs de l’église concernée.', '42501');
+      const hidden = unwrap(await supabase.rpc('hide_platform_message', { message_id: m.id }));
+      if (hidden !== true) throw new DataError('Message introuvable ou déjà masqué. Actualisez la liste.');
       await logSaasAudit('chat.message_hidden', 'live_chat_message', m.id, { church: m.church?.name, reason }, 'warning');
     },
     onSuccess: () => {
@@ -37,8 +37,7 @@ export const ModerationPage: React.FC = () => {
     <>
       <PageHeader eyebrow="Contenus" title="Modération des contenus" subtitle="Messages publiés dans les chats des directs." />
       <Notice tone="info">
-        Visibilité limitée par RLS aux églises dont vous êtes membre actif. Une politique de modération plateforme (<code>is_super_admin()</code>) est à prévoir
-        côté backend.
+        Le masquage retire le message du chat public et conserve son contenu pour la modération.
       </Notice>
       {q.isLoading ? (
         <SkeletonRows />

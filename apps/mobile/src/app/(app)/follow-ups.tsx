@@ -44,12 +44,11 @@ function FollowUpsScreen() {
   const [status, setStatus] = useState<StatusFilter>('pending');
   const [completing, setCompleting] = useState<FollowUpWithPerson | null>(null);
 
-  const filters = { assignedTo: scope === 'mine' ? user?.id : undefined, status };
+  const filters = { assignedTo: !canSeeAll || scope === 'mine' ? user?.id : undefined, status };
   const query = useQuery({
     queryKey: qk.followUps(churchId, filters),
     queryFn: () => getFollowUps(churchId, filters),
     enabled: Boolean(churchId && user),
-    placeholderData: (prev) => prev,
   });
 
   const form = useForm<{ resultNotes: string }>({ resolver: zodResolver(completeFollowUpSchema), defaultValues: { resultNotes: '' } });
@@ -111,7 +110,8 @@ function FollowUpsScreen() {
                   form.reset({ resultNotes: '' });
                   setCompleting(f);
                 }}
-                style={{ flex: 1 }}
+                style={styles.action}
+                disabled={cancel.isPending || complete.isPending}
               />
               <Button
                 title="Annuler"
@@ -121,7 +121,8 @@ function FollowUpsScreen() {
                 onPress={async () => {
                   if (await confirmAction({ title: 'Annuler ce suivi ?', confirmLabel: 'Annuler le suivi', destructive: true })) cancel.submit(f.id);
                 }}
-                style={{ flex: 1 }}
+                style={styles.action}
+                disabled={cancel.isPending || complete.isPending}
               />
             </View>
           )}
@@ -243,13 +244,16 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
   meta: { ...typography.bodySecondary, marginTop: 2 },
   notes: { ...typography.bodySecondary, marginTop: 4, fontStyle: 'italic' },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, paddingLeft: 56 + spacing.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  action: { flexGrow: 1, flexBasis: 138 },
 });
 
 export default function GuardedFollowUpsScreen() {
+  const { activeChurch } = useChurch();
+  const { user } = useAuth();
   return (
     <RequirePermission perm="followups.view_own">
-      <FollowUpsScreen />
+      <FollowUpsScreen key={`${user?.id}:${activeChurch?.id}`} />
     </RequirePermission>
   );
 }

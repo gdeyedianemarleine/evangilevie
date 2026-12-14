@@ -1,6 +1,8 @@
+import { useToast } from '../../components/ui/Toast';
+import { confirmAction } from '../../lib/confirm';
+import { toUserMessage } from '../../lib/errors';
 import React, { useState } from 'react';
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -59,7 +61,7 @@ function PastoralCareAndPrayerScreen() {
   // Gestion pastorale : admin / pasteur (tout) ; responsable : requêtes « équipe d'intercession ».
   const canViewAllRequests = can('pastoral.view_all');
   const canViewTeamRequests = can('pastoral.view_team');
-  const isLeader = can('pastoral.manage');
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<TabType>('prayer');
   const [modalVisible, setModalVisible] = useState(false);
@@ -70,19 +72,20 @@ function PastoralCareAndPrayerScreen() {
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');
   const [preferredChannel, setPreferredChannel] = useState<'call' | 'whatsapp' | 'visit' | 'in_app'>('whatsapp');
-  const [confidentiality, setConfidentiality] = useState<'pastoral_only' | 'prayer_team'>('prayer_team');
+  const [confidentiality, setConfidentiality] = useState<'pastoral_only' | 'prayer_team'>('pastoral_only');
   const [consentGiven, setConsentGiven] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
     data: requests = [],
-    isLoading,
+    isLoading, isError,
     refetch,
     isRefetching,
   } = useQuery({
-    queryKey: ['pastoral-requests', churchId],
+    queryKey: ['pastoral-requests', churchId, user?.id],
+    gcTime: 0,
     queryFn: () => getPastoralRequests(churchId),
-    enabled: Boolean(churchId),
+    enabled: Boolean(churchId && user?.id),
   });
 
   const submitMutation = useMutation({
@@ -115,14 +118,8 @@ function PastoralCareAndPrayerScreen() {
       setDetails('');
       setConsentGiven(false);
       setFormError(null);
-      Alert.alert(
-        'Demande transmise avec soin',
-        activeTab === 'prayer'
-          ? 'Votre intention de prière a été reçue. Nos intercesseurs prient fidèlement pour vous.'
-          : activeTab === 'counseling'
-          ? 'Votre demande d’accompagnement pastoral est confidentielle. Un responsable prendra contact selon vos préférences.'
-          : 'Bienvenue au sein de notre assemblée ! Que Dieu vous bénisse.'
-      );
+      setConfidentiality('pastoral_only');
+      toast.success('Demande transmise à votre église');
     },
     onError: (err: any) => {
       setFormError(err?.message ?? 'Erreur lors de la transmission.');
@@ -130,6 +127,7 @@ function PastoralCareAndPrayerScreen() {
   });
 
   const deleteMutation = useMutation({
+    onError: err => toast.error('Suppression impossible', toUserMessage(err)),
     mutationFn: (id: string) => deletePastoralRequest(churchId, id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pastoral-requests', churchId] });
@@ -144,7 +142,7 @@ function PastoralCareAndPrayerScreen() {
     (canViewTeamRequests && r.confidentiality === 'prayer_team');
   const filteredRequests = requests.filter((r) => r.category === activeTab && canSeeRequest(r));
   const canManageRequest = (r: PastoralRequestItem) =>
-    isLeader && (canViewAllRequests || r.confidentiality === 'prayer_team');
+    canViewAllRequests || (!!user?.id && r.user_id === user.id);
 
   const getStatusBadge = (status: PastoralRequestItem['status']) => {
     switch (status) {
@@ -180,6 +178,8 @@ function PastoralCareAndPrayerScreen() {
         <Pressable
           onPress={() => {
             setFormError(null);
+            setConsentGiven(false);
+            setConfidentiality('pastoral_only');
             setModalVisible(true);
           }}
           style={styles.actionBtn}
@@ -277,13 +277,17 @@ function PastoralCareAndPrayerScreen() {
             <Text style={styles.bannerSubtitle}>
               {activeTab === 'prayer'
                 ? 'Jacques 5:16 · Vos requêtes sont portées fidèlement devant Dieu.'
-                : 'Les échanges sont strictement protégés et réservés aux pasteurs et accompagnants habilités.'}
+                : 'Seuls les responsables autorisés de votre église peuvent consulter votre demande.'}
             </Text>
           </View>
         </View>
 
         {/* Liste des demandes */}
-        {filteredRequests.length === 0 && !isLoading ? (
+        {isError ? (
+          <Pressable style={styles.emptyCard} onPress={() => void refetch()}>
+            <Text style={styles.errorText}>Demandes indisponibles. Appuyez pour réessayer.</Text>
+          </Pressable>
+        ) : filteredRequests.length === 0 && !isLoading ? (
           <View style={styles.emptyCard}>
             <Heart size={32} color={colors.primary} />
             <Text style={styles.emptyTitle}>
@@ -316,6 +320,7 @@ function PastoralCareAndPrayerScreen() {
                   </Text>
                 </View>
 
+                <Text style={styles.requestDetails}>{item.requester_name}{item.contact_phone ? ' · ' + item.contact_phone : ''}</Text>
                 <Text style={styles.requestSubject}>{item.subject}</Text>
                 <Text style={styles.requestDetails}>{item.details}</Text>
 
@@ -324,22 +329,15 @@ function PastoralCareAndPrayerScreen() {
                     <Lock size={12} color={colors.textSecondary} />
                     <Text style={styles.confidentialityText}>
                       {item.confidentiality === 'pastoral_only'
-                        ? 'Pasteurs uniquement'
-                        : 'Équipe d’intercession'}
+                        ? 'Administration pastorale'
+                        : 'Administration et intercession'}
                     </Text>
                   </View>
 
                   {canManageRequest(item) ? (
                     <Pressable
-                      onPress={() => {
-                        Alert.alert('Supprimer', 'Retirer cette demande ?', [
-                          { text: 'Annuler', style: 'cancel' },
-                          {
-                            text: 'Supprimer',
-                            style: 'destructive',
-                            onPress: () => deleteMutation.mutate(item.id),
-                          },
-                        ]);
+                      onPress={async () => {
+                        if (await confirmAction({title: 'Retirer cette demande ?', message: 'Cette action est définitive.', confirmLabel: 'Supprimer', destructive: true})) deleteMutation.mutate(item.id);
                       }}
                       style={styles.deleteIconBtn}
                     >
@@ -387,7 +385,7 @@ function PastoralCareAndPrayerScreen() {
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.fieldLabel}>Nom & Prénom *</Text>
               <TextInput
-                value={requesterName}
+                maxLength={150} value={requesterName}
                 onChangeText={setRequesterName}
                 placeholder="Ex. Jean Koffi"
                 placeholderTextColor={colors.textMuted}
@@ -396,7 +394,7 @@ function PastoralCareAndPrayerScreen() {
 
               <Text style={styles.fieldLabel}>Téléphone ou WhatsApp</Text>
               <TextInput
-                value={contactPhone}
+                maxLength={40} value={contactPhone}
                 onChangeText={setContactPhone}
                 placeholder="+225 07..."
                 placeholderTextColor={colors.textMuted}
@@ -412,7 +410,7 @@ function PastoralCareAndPrayerScreen() {
                   : 'Premières impressions / Motif de visite *'}
               </Text>
               <TextInput
-                value={subject}
+                maxLength={200} value={subject}
                 onChangeText={setSubject}
                 placeholder="Ex. Santé, réconciliation, affermissement spirituel..."
                 placeholderTextColor={colors.textMuted}
@@ -430,8 +428,6 @@ function PastoralCareAndPrayerScreen() {
                 style={[styles.input, styles.textArea]}
               />
 
-              {activeTab === 'counseling' ? (
-                <>
                   <Text style={styles.fieldLabel}>Moyen de contact privilégié</Text>
                   <View style={styles.channelRow}>
                     {(
@@ -477,7 +473,7 @@ function PastoralCareAndPrayerScreen() {
                           confidentiality === 'pastoral_only' && styles.channelChipTextActive,
                         ]}
                       >
-                        Pasteurs uniquement
+                        Administration pastorale
                       </Text>
                     </Pressable>
                     <Pressable
@@ -493,12 +489,10 @@ function PastoralCareAndPrayerScreen() {
                           confidentiality === 'prayer_team' && styles.channelChipTextActive,
                         ]}
                       >
-                        Équipe d’intercession
+                        Administration et intercession
                       </Text>
                     </Pressable>
                   </View>
-                </>
-              ) : null}
 
               {/* Consentement explicite obligatoire (Loi du projet n°4) */}
               <View style={styles.consentBox}>
@@ -507,7 +501,7 @@ function PastoralCareAndPrayerScreen() {
                     Consentement libre et éclairé *
                   </Text>
                   <Text style={styles.consentText}>
-                    J’autorise l’église locale à me contacter avec bienveillance pour cette intention. Je peux révoquer ce consentement à tout instant depuis mon profil.
+                    J’autorise l’église locale à me contacter avec bienveillance pour cette intention. Je peux retirer ma demande depuis cet écran.
                   </Text>
                 </View>
                 <Switch
@@ -519,7 +513,7 @@ function PastoralCareAndPrayerScreen() {
 
               <Pressable
                 onPress={() => submitMutation.mutate()}
-                disabled={submitMutation.isPending}
+                disabled={!consentGiven || submitMutation.isPending}
                 style={[
                   styles.submitBtn,
                   !consentGiven && styles.submitBtnDisabled,

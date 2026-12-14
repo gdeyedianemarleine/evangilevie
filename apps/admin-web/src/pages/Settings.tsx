@@ -74,6 +74,7 @@ const optionalUrl = z
   .or(z.literal(''));
 
 const churchSchema = z.object({
+  directory_listed: z.boolean().optional(),
   name: z.string().trim().min(3, '3 caractères minimum.').max(255),
   denomination: z.string().trim().max(150).optional(),
   description: z.string().trim().max(2000).optional(),
@@ -107,6 +108,7 @@ const ProfileTab: React.FC = () => {
     resolver: zodResolver(churchSchema),
     values: {
       name: church.name,
+      directory_listed: church.directory_listed,
       denomination: church.denomination ?? '',
       description: church.description ?? '',
       city: church.city ?? '',
@@ -126,6 +128,7 @@ const ProfileTab: React.FC = () => {
     mutationFn: async (v: ChurchForm) => {
       const payload = Object.fromEntries(
         Object.entries(v)
+          .filter(([k]) => k !== 'directory_listed' || 'directory_listed' in church)
           .filter(([k]) => hasExtended || !(EXTENDED_FIELDS as readonly string[]).includes(k))
           .map(([k, val]) => [k, val === '' ? null : val]),
       );
@@ -152,6 +155,12 @@ const ProfileTab: React.FC = () => {
               <input id="s-denom" className="input" {...form.register('denomination')} />
             </Field>
           </div>
+          {'directory_listed' in church && (
+            <label className="check">
+              <input type="checkbox" {...form.register('directory_listed')} />
+              Publier le nom, la ville et le pays de cette église dans l’annuaire public.
+            </label>
+          )}
           <Field label="Présentation" htmlFor="s-desc" error={errors.description?.message}>
             <textarea id="s-desc" className="input" rows={3} {...form.register('description')} />
           </Field>
@@ -212,7 +221,7 @@ const ProfileTab: React.FC = () => {
           </div>
         </Card>
       )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
         <Button variant="secondary" onClick={() => form.reset()} disabled={!form.formState.isDirty}>
           Annuler les modifications
         </Button>
@@ -527,7 +536,7 @@ const BrandingTab: React.FC = () => {
         </div>
       </Card>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
         <Button variant="secondary" onClick={() => form.reset()} disabled={!form.formState.isDirty}>
           Annuler les modifications
         </Button>

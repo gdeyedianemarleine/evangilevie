@@ -220,7 +220,7 @@ function CampaignsScreen() {
       />
 
       <FormSheet
-        visible={sheetOpen}
+        visible={canCreateCampaign && sheetOpen}
         title="Planifier une campagne"
         onClose={() => setSheetOpen(false)}
         busy={create.isPending}

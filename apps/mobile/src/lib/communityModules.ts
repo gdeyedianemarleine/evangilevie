@@ -4,7 +4,7 @@
 // Implémentation conforme au cahier des fonctionnalités (Écrans 9 à 42)
 // ====================================================================
 
-import { db } from './postgrest';
+import { db, throwIfError } from './postgrest';
 import { supabase } from './supabase';
 import { readJson, writeJson } from './storage';
 import { isNetworkError } from './errors';
@@ -73,6 +73,7 @@ export interface AttendanceRecordRow {
 }
 
 export interface PastoralRequestItem {
+  contact_phone?: string | null;
   id: string;
   church_id: string;
   user_id?: string | null;
@@ -109,7 +110,6 @@ export interface ChurchResourceDoc {
   updated_at: string;
 }
 
-const PASTORAL_STORAGE_KEY = (churchId: string) => `evangile_pastoral_requests_${churchId}`;
 const SUPPORT_STORAGE_KEY = (userId: string) => `evangile_support_tickets_${userId}`;
 const ANNOUNCEMENTS_CACHE_KEY = (churchId: string) => `evangile_announcements_${churchId}`;
 
@@ -344,7 +344,8 @@ export async function recordAttendanceStatus(input: {
 
 export async function getPastoralRequests(churchId?: string | null): Promise<PastoralRequestItem[]> {
   if (!churchId) return [];
-  return await readJson<PastoralRequestItem[]>(PASTORAL_STORAGE_KEY(churchId), []);
+  return throwIfError(await db.from<PastoralRequestItem[]>('pastoral_requests')
+    .select('*').eq('church_id', churchId).order('created_at', { ascending: false }));
 }
 
 export async function submitPastoralRequest(input: {
@@ -359,8 +360,9 @@ export async function submitPastoralRequest(input: {
   confidentiality: 'pastoral_only' | 'prayer_team';
   consentGiven: boolean;
 }): Promise<PastoralRequestItem> {
-  const item: PastoralRequestItem = {
-    id: `pr-${Date.now()}`,
+  if (!input.userId || !input.consentGiven) throw new Error('Connexion et consentement nécessaires.');
+  const item = throwIfError(await db.from<PastoralRequestItem>('pastoral_requests').insert({
+    contact_phone: input.phone?.trim() || null,
     church_id: input.churchId,
     user_id: input.userId ?? null,
     requester_name: input.requesterName.trim(),
@@ -370,36 +372,15 @@ export async function submitPastoralRequest(input: {
     preferred_channel: input.preferredChannel,
     confidentiality: input.confidentiality,
     consent_given: input.consentGiven,
-    status: 'submitted',
-    created_at: new Date().toISOString(),
-  };
-
-  // Si c'est un nouveau visiteur ou une demande d'accompagnement avec consentement explicite,
-  // nous créons également un message sécurisé vers l'équipe pastorale (table person_messages) si connecté.
-  try {
-    await supabase.from('person_messages').insert({
-      church_id: input.churchId,
-      sender_id: input.userId ?? null,
-      direction: 'person',
-      kind: 'message',
-      title: `[${input.category === 'prayer' ? 'Prière' : input.category === 'counseling' ? 'Entretien pastoral' : 'Nouveau visiteur'}] ${item.subject}`,
-      body: `${item.details}\n\nContact souhaité : ${item.preferred_channel} · Confidentialité : ${item.confidentiality === 'pastoral_only' ? 'Pasteurs uniquement' : 'Équipe d’intercession'}`,
-    });
-  } catch {
-    // Stockage local garanti même hors-ligne
-  }
-
-  const current = await readJson<PastoralRequestItem[]>(PASTORAL_STORAGE_KEY(input.churchId), []);
-  await writeJson(PASTORAL_STORAGE_KEY(input.churchId), [item, ...current]);
+  }).select('*').single());
+  if (!item?.id) throw new Error('Envoi non confirmé.');
   return item;
 }
 
 export async function deletePastoralRequest(churchId: string, requestId: string): Promise<void> {
-  const current = await readJson<PastoralRequestItem[]>(PASTORAL_STORAGE_KEY(churchId), []);
-  await writeJson(
-    PASTORAL_STORAGE_KEY(churchId),
-    current.filter((r) => r.id !== requestId),
-  );
+  const deleted = throwIfError(await db.from<{ id: string }>('pastoral_requests').delete()
+    .eq('church_id', churchId).eq('id', requestId).select('id').single());
+  if (deleted?.id !== requestId) throw new Error('Suppression non confirmée.');
 }
 
 // --------------------------------------------------------------------

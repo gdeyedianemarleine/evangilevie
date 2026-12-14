@@ -151,7 +151,7 @@ export interface CreatePostCardProps {
   onSubmitPost?: () => void;
   onPressPrompt: () => void;
   onPressLive?: () => void;
-  onPressPhoto?: () => void;
+  onPressPrayer?: () => void;
   onPressVerse?: () => void;
 }
 
@@ -163,7 +163,7 @@ export const CreatePostCard: React.FC<CreatePostCardProps> = ({
   onSubmitPost,
   onPressPrompt,
   onPressLive,
-  onPressPhoto,
+  onPressPrayer,
   onPressVerse,
 }) => {
   const hasContent = Boolean(value && value.trim().length > 0);
@@ -178,7 +178,7 @@ export const CreatePostCard: React.FC<CreatePostCardProps> = ({
         )}
         <View style={styles.createInputWrapper}>
           <TextInput
-            placeholder="Partagez un témoignage…"
+            placeholder="Note personnelle…"
             placeholderTextColor={colors.textSecondary}
             numberOfLines={1}
             multiline={false}
@@ -195,7 +195,7 @@ export const CreatePostCard: React.FC<CreatePostCardProps> = ({
               style={styles.inlinePublishBtn}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="Publier le message"
+              accessibilityLabel="Enregistrer sur cet appareil"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Send size={15} color="#FFFFFF" />
@@ -225,9 +225,9 @@ export const CreatePostCard: React.FC<CreatePostCardProps> = ({
 
         <View style={styles.createActionSep} />
 
-        <PressableScale scaleTo={0.94} onPress={onPressPhoto} style={styles.createActionBtn}>
-          <ImageIcon size={18} color="#16A34A" />
-          <Text style={styles.createActionText}>Photo/Média</Text>
+        <PressableScale scaleTo={0.94} onPress={onPressPrayer} style={styles.createActionBtn}>
+          <Heart size={18} color="#16A34A" />
+          <Text style={styles.createActionText}>Prière</Text>
         </PressableScale>
 
         <View style={styles.createActionSep} />
@@ -273,7 +273,7 @@ export const SocialStoriesRail: React.FC<{
             scaleTo={0.96}
             style={styles.storyCard}
             accessibilityRole="button"
-            accessibilityLabel={`Story de ${story.authorName} : ${story.title}`}
+            accessibilityLabel={story.title}
           >
             <Image source={story.imageSource} style={styles.storyBgImage} resizeMode="cover" />
 
@@ -391,9 +391,9 @@ export const SocialFeedCard: React.FC<SocialFeedPostProps> = ({
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={onMorePress} style={styles.postMoreBtn} accessibilityLabel="Options">
+        {onMorePress && <TouchableOpacity onPress={onMorePress} style={styles.postMoreBtn} accessibilityLabel="Options">
           <Settings2 size={18} color={colors.textSecondary} />
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
 
       {/* Titre & Texte */}
@@ -429,7 +429,7 @@ export const SocialFeedCard: React.FC<SocialFeedPostProps> = ({
           <View style={[styles.likeIconCircle, { backgroundColor: colors.gold, marginLeft: -4 }]}>
             <Sparkles size={11} color="#FFFFFF" />
           </View>
-          <Text style={styles.postStatsText}>{likesCount > 0 ? `${likesCount} réactions` : 'Soyez le premier à bénir'}</Text>
+          <Text style={styles.postStatsText}>{likesCount > 0 ? 'Aimé · cette session' : 'Interactions locales'}</Text>
         </View>
 
         <View style={styles.postStatsRight}>
@@ -467,7 +467,7 @@ export const SocialFeedCard: React.FC<SocialFeedPostProps> = ({
           activeOpacity={0.7}
         >
           <MessageCircle size={19} color={colors.textSecondary} />
-          <Text style={styles.postActionLabel}>Commenter</Text>
+          <Text style={styles.postActionLabel}>Annoter</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

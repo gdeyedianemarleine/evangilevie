@@ -31,7 +31,7 @@ export const CreateActionSheet: React.FC<{ visible: boolean; onClose: () => void
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isPhone } = useResponsive();
-  const { canRecordEncounter, canCreateCampaign, canCreateGroup, canViewPeople } = usePermissions();
+  const { canRecordEncounter, canCreateCampaign, canCreateGroup, canViewPeople, can } = usePermissions();
 
   // Paramètre horodaté : rouvre le formulaire même si l'écran est déjà monté.
   const stamp = () => String(Date.now());
@@ -55,7 +55,15 @@ export const CreateActionSheet: React.FC<{ visible: boolean; onClose: () => void
       palette: ['#D4A84F', '#F08A3C'],
       href: `/(app)/(tabs)/campaigns?new=${stamp()}`,
     },
-    canViewPeople && {
+    {
+      key: 'prayers',
+      title: 'Mur de prière',
+      description: 'Confier une intention ou prier pour les autres',
+      icon: <Users {...iconProps} />,
+      palette: ['#14213D', '#2563EB'],
+      href: '/public/prayers',
+    },
+    canViewPeople && can('followups.create') && {
       key: 'followup',
       title: 'Suivi',
       description: 'Choisir une personne ayant accepté d’être recontactée',

@@ -136,3 +136,9 @@ describe('Compte rendu, suivis et autres formulaires', () => {
     expect(changePasswordSchema.safeParse({ password: 'abcdefgh', confirmPassword: 'abcdefgh' }).success).toBe(true);
   });
 });
+
+it('ne conserve pas de coordonnées en cas de visite seule', () => {
+  const visit = { ...basePerson, consentGiven: true, channels: ['visit'] };
+  expect(personSchema.safeParse({ ...visit, phone: '+2250700000000' }).success).toBe(false);
+  expect(personSchema.safeParse({ ...visit, email: 'test@example.org' }).success).toBe(false);
+});

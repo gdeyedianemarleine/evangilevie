@@ -2,7 +2,7 @@
 // ÉVANGILE CONNECT — CONTEXTE D'AUTHENTIFICATION (ADMIN WEB)
 // - Session Supabase réelle (rafraîchissement automatique du jeton).
 // - Rôle d'église lu dans church_members (RLS), jamais choisi côté client.
-// - Super-admin plateforme = RPC is_super_admin() (table saas_super_admins).
+// - Rôle plateforme indépendant du rôle local.
 // - Détection d'expiration de session et déconnexion propre.
 // ====================================================================
 
@@ -10,26 +10,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import type { Session, User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import type { Church, Membership, Profile } from '../types';
+import { platformRoleOf } from '../lib/platformAccess';
+import type { Church, Membership, Profile, SuperAdminRole } from '../types';
 import { canManageChurch, ChurchRole, getPermissions, getRoleLabel, normalizeRole, Permissions } from '../lib/permissions';
 
 const ACTIVE_CHURCH_KEY = 'evangile_admin_active_church';
-const DEMO_SESSION_KEY = 'evangile_admin_demo_session';
-
-const DEMO_CHURCH: Church = {
-  id: '11111111-1111-1111-1111-111111111111',
-  name: 'Église de la Grâce - Abidjan',
-  slug: 'grace-abidjan',
-  city: 'Abidjan',
-  country: "Côte d'Ivoire",
-  contact_email: 'contact@grace-abidjan.org',
-  phone: '+225 07 00 00 01',
-  plan: 'organisation',
-  is_active: true,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-};
-
 interface AuthContextType {
   session: Session | null;
   user: User | null;
@@ -39,9 +24,8 @@ interface AuthContextType {
   churchRole: string | null;
   normalizedRole: ChurchRole;
   isChurchAdmin: boolean;
-  /** Super-administrateur de la plateforme (saas_super_admins actif). */
+  platformRole: SuperAdminRole | null;
   isPlatformAdmin: boolean;
-  isDemoMode: boolean;
   permissions: Permissions;
   roleLabel: string;
   loading: boolean;
@@ -50,7 +34,6 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   switchChurch: (churchId: string) => void;
   refresh: () => Promise<void>;
-  loginAsDemoSuperAdmin: (email?: string, fullName?: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -90,66 +73,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<Profile | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [activeChurchId, setActiveChurchId] = useState<string | null>(readActiveChurch());
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [platformRole, setPlatformRole] = useState<SuperAdminRole | null>(null);
+  const isPlatformAdmin = platformRole !== null;
   const [loading, setLoading] = useState(true);
   const [contextError, setContextError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const manualSignOut = useRef(false);
   const loadedFor = useRef<string | null>(null);
-
-  const loginAsDemoSuperAdmin = useCallback((email = 'lebest2london@gmail.com', fullName = 'Super Administrateur') => {
-    const nowIso = new Date().toISOString();
-    const demoUser: User = {
-      id: '00000000-0000-0000-0000-000000000001',
-      aud: 'authenticated',
-      role: 'authenticated',
-      email,
-      email_confirmed_at: nowIso,
-      app_metadata: { provider: 'email', providers: ['email'], role: 'super_admin' },
-      user_metadata: { full_name: fullName },
-      created_at: nowIso,
-    };
-    const demoSession: Session = {
-      access_token: 'demo-super-admin-token',
-      refresh_token: 'demo-super-admin-refresh',
-      expires_in: 3600 * 24 * 30,
-      expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 30,
-      token_type: 'bearer',
-      user: demoUser,
-    };
-    const demoProfile: Profile = {
-      id: demoUser.id,
-      email,
-      full_name: fullName,
-      phone: '+225 07 00 00 01',
-      avatar_url: null,
-      created_at: nowIso,
-    };
-    const demoMembership: Membership = {
-      id: 'demo-membership-super-admin',
-      church_id: DEMO_CHURCH.id,
-      user_id: demoUser.id,
-      role: 'super_admin',
-      status: 'active',
-      created_at: nowIso,
-      church: DEMO_CHURCH,
-    };
-    try {
-      localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify({ email, fullName }));
-    } catch {}
-    loadedFor.current = demoUser.id;
-    setSession(demoSession);
-    setProfile(demoProfile);
-    setMemberships([demoMembership]);
-    setActiveChurchId(DEMO_CHURCH.id);
-    writeActiveChurch(DEMO_CHURCH.id);
-    setIsPlatformAdmin(true);
-    setIsDemoMode(true);
-    setContextError(null);
-    setSessionExpired(false);
-    setLoading(false);
-  }, []);
 
   const loadUserContext = useCallback(async (userId: string) => {
     setContextError(null);
@@ -158,12 +88,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         supabase.from('profiles').select('id, email, full_name, phone, avatar_url, created_at').eq('id', userId).maybeSingle(),
         supabase
           .from('church_members')
-          .select('id, church_id, user_id, role, status, created_at, church:churches(*)')
+          .select('*, church:churches(*)')
           .eq('user_id', userId)
           .order('created_at', { ascending: true }),
-        supabase.rpc('is_super_admin', { user_uuid: userId }),
+        supabase.rpc('current_platform_role'),
       ]);
 
+      if (loadedFor.current !== userId) return;
       if (profRes.error) throw profRes.error;
       if (memRes.error) throw memRes.error;
 
@@ -174,9 +105,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
       setMemberships(list);
       // La RPC peut être absente si la migration SaaS n'est pas appliquée : accès refusé par défaut.
-      setIsPlatformAdmin(!saRes.error && saRes.data === true);
+      setPlatformRole(saRes.error ? null : platformRoleOf(saRes.data));
 
-      const usable = list.filter((m) => m.status === 'active' && m.church);
+      const usable = list.filter((m) => m.status === 'active' && m.church && m.church.is_active !== false);
       setActiveChurchId((current) => {
         const keep = usable.find((m) => m.church_id === current);
         const next = keep?.church_id ?? usable[0]?.church_id ?? null;
@@ -184,25 +115,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return next;
       });
     } catch (e: any) {
+      if (loadedFor.current !== userId) return;
       setContextError(e?.message ?? 'Erreur de chargement du profil.');
     } finally {
-      setLoading(false);
+      if (loadedFor.current === userId) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    try {
-      const savedDemo = localStorage.getItem(DEMO_SESSION_KEY);
-      if (savedDemo) {
-        const parsed = JSON.parse(savedDemo);
-        loginAsDemoSuperAdmin(parsed?.email, parsed?.fullName);
-        return;
-      }
-    } catch {}
-
     // onAuthStateChange émet INITIAL_SESSION au montage (supabase-js v2).
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (localStorage.getItem(DEMO_SESSION_KEY)) return;
       setSession(next);
       if (event === 'SIGNED_OUT') {
         if (!manualSignOut.current) setSessionExpired(true);
@@ -210,7 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loadedFor.current = null;
         setProfile(null);
         setMemberships([]);
-        setIsPlatformAdmin(false);
+        setPlatformRole(null);
         queryClient.clear();
         setLoading(false);
         return;
@@ -218,6 +140,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (next?.user) {
         if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') setSessionExpired(false);
         if (loadedFor.current !== next.user.id) {
+          queryClient.clear();
+          setProfile(null);
+          setMemberships([]);
+          setPlatformRole(null);
           loadedFor.current = next.user.id;
           setLoading(true);
           const uid = next.user.id;
@@ -232,11 +158,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [loadUserContext, queryClient]);
 
   const signOut = useCallback(async () => {
+    loadedFor.current = null;
     manualSignOut.current = true;
     writeActiveChurch(null);
-    try {
-      localStorage.removeItem(DEMO_SESSION_KEY);
-    } catch {}
     try {
       await supabase.auth.signOut();
     } finally {
@@ -244,20 +168,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSession(null);
       setProfile(null);
       setMemberships([]);
-      setIsPlatformAdmin(false);
-      setIsDemoMode(false);
+      setPlatformRole(null);
       setSessionExpired(false);
     }
   }, [queryClient]);
 
   const switchChurch = useCallback(
     (churchId: string) => {
+      const target = memberships.find((m) => m.church_id === churchId && m.status === 'active');
+      if (!target?.church || target.church.is_active === false) return;
       setActiveChurchId(churchId);
       writeActiveChurch(churchId);
       // Purge du cache : aucune donnée de l'église précédente ne reste affichée.
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'saas' });
     },
-    [queryClient],
+    [memberships, queryClient],
   );
 
   const refresh = useCallback(async () => {
@@ -265,8 +190,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (uid) await loadUserContext(uid);
   }, [session, loadUserContext]);
 
+  useEffect(() => {
+    if (!session?.user) return;
+    const sync = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [session, refresh]);
+
   const activeMembership = useMemo(
-    () => memberships.find((m) => m.church_id === activeChurchId && m.status === 'active' && m.church) ?? null,
+    () => memberships.find((m) => m.church_id === activeChurchId && m.status === 'active' && m.church && m.church.is_active !== false) ?? null,
     [memberships, activeChurchId],
   );
 
@@ -284,8 +216,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       normalizedRole,
       isChurchAdmin: canManageChurch(normalizedRole) && !!activeMembership,
       isPlatformAdmin,
-      isDemoMode,
-      permissions: activeMembership ? getPermissions(normalizedRole) : getPermissions(null),
+      platformRole,
+      permissions: activeMembership ? getPermissions(activeMembership.role, activeMembership.denied_permissions) : getPermissions(null),
       roleLabel: getRoleLabel(normalizedRole),
       loading,
       contextError,
@@ -293,7 +225,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signOut,
       switchChurch,
       refresh,
-      loginAsDemoSuperAdmin,
     }),
     [
       session,
@@ -303,14 +234,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       churchRole,
       normalizedRole,
       isPlatformAdmin,
-      isDemoMode,
+      platformRole,
       loading,
       contextError,
       sessionExpired,
       signOut,
       switchChurch,
       refresh,
-      loginAsDemoSuperAdmin,
     ],
   );
 

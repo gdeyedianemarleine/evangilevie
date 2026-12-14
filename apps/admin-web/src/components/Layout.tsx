@@ -65,7 +65,7 @@ export const AppShell: React.FC<{
   topbarExtra?: React.ReactNode;
   footerLink?: { to: string; label: string; icon: React.ReactNode };
 }> = ({ sections, brandTitle, brandSubtitle, variant = 'church', topbarExtra, footerLink }) => {
-  const { profile, user, roleLabel, isDemoMode, signOut } = useAuth();
+  const { profile, user, roleLabel, signOut } = useAuth();
   const confirm = useConfirm();
   const online = useOnlineStatus();
   const location = useLocation();
@@ -90,7 +90,8 @@ export const AppShell: React.FC<{
         setCmdOpen((v) => !v);
         setCmdQuery('');
         setCmdIndex(0);
-      } else if (e.key === 'Escape' && cmdOpen) {
+      } else if (e.key === 'Escape') {
+        if (!cmdOpen) setMobileOpen(false);
         setCmdOpen(false);
       }
     };
@@ -289,12 +290,8 @@ export const AppShell: React.FC<{
             </kbd>
           </button>
 
+          {topbarExtra}
           <div className="topbar-actions">
-            {isDemoMode && (
-              <Badge tone="gold" dot>
-                <Sparkles size={11} /> Mode Découverte
-              </Badge>
-            )}
             {!online && (
               <Badge tone="danger" dot>
                 <WifiOff size={12} /> Hors ligne
@@ -306,7 +303,6 @@ export const AppShell: React.FC<{
                 <span>{footerLink.label}</span>
               </Link>
             )}
-            {topbarExtra}
             <IconButton label={`${THEME_LABEL[theme]} — passer au ${THEME_LABEL[nextTheme].toLowerCase()}`} onClick={() => setTheme(nextTheme)}>
               {theme === 'system' ? <Monitor size={18} /> : isDark ? <Moon size={18} /> : <Sun size={18} />}
             </IconButton>
@@ -314,7 +310,7 @@ export const AppShell: React.FC<{
               <Avatar name={displayName} size={32} />
               <div className="user-chip-text">
                 <strong>{displayName}</strong>
-                <span>{variant === 'platform' ? 'Super-administrateur' : roleLabel}</span>
+                <span>{variant === 'platform' ? brandSubtitle : roleLabel}</span>
               </div>
             </div>
             <IconButton label="Se déconnecter" onClick={() => void onSignOut()}>
@@ -397,7 +393,8 @@ export const AppShell: React.FC<{
 /** Layout de l'espace église. */
 export const Layout: React.FC = () => {
   const { activeChurch, memberships, switchChurch, isChurchAdmin, isPlatformAdmin } = useAuth();
-  const churches = memberships.filter((m) => m.status === 'active' && m.church);
+  const navigate = useNavigate();
+  const churches = memberships.filter((m) => m.status === 'active' && m.church && m.church.is_active !== false);
 
   const sections: NavSection[] = [
     {
@@ -431,6 +428,7 @@ export const Layout: React.FC = () => {
 
   return (
     <AppShell
+      key={activeChurch?.id}
       sections={sections}
       brandTitle={activeChurch?.name ?? 'Mon église'}
       brandSubtitle={activeChurch?.city ? `${activeChurch.city} · Espace église` : 'Espace église'}
@@ -439,7 +437,10 @@ export const Layout: React.FC = () => {
         churches.length > 1 ? (
           <label className="church-switch">
             <span className="sr-only">Changer d’église</span>
-            <select className="input input-sm" value={activeChurch?.id ?? ''} onChange={(e) => switchChurch(e.target.value)}>
+            <select className="input input-sm" value={activeChurch?.id ?? ''} onChange={(e) => {
+              switchChurch(e.target.value);
+              navigate('/', { replace: true });
+            }}>
               {churches.map((m) => (
                 <option key={m.church_id} value={m.church_id}>
                   {m.church?.name}

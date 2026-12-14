@@ -1,13 +1,4 @@
-// ====================================================================
-// ÉVANGILE CONNECT — ACCUEIL STYLE FACEBOOK (RÉSEAU SOCIAL CHRÉTIEN)
-// 1. Barre supérieure (maquette) : ☰ à gauche, logo centré, recherche + cloche à droite
-// 2. Boîte "Quoi de neuf ?" avec saisie directe, publication fonctionnelle et persistée
-// 3. Stories rectangulaires verticales avec photo de fond et visualiseur immersif
-// 4. Fil social chrétien : cultes, témoignages, annonces, méditations,
-//    actions Bénir (Like), Commenter (avec feuille de commentaires interactive), Partager (Share natif)
-// 5. Barre de recherche temps-réel filtrant l'ensemble du fil
-// ====================================================================
-
+// Accueil · fil Supabase, raccourcis et notes personnelles sur cet appareil.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -37,7 +28,9 @@ import {
 } from '../../../components/feed/SocialFeedFacebook';
 import { MainMenuDrawer } from '../../../components/navigation/MainMenu';
 import { CreateActionSheet } from '../../../components/navigation/CreateActionSheet';
-import { StoryViewer, StorySlide } from '../../../components/feed/Stories';
+import { getPublicFeed } from '../../../lib/spaceData';
+import { formatDateTime } from '../../../lib/dates';
+import { useToast } from '../../../components/ui/Toast';
 import { useAuth } from '../../../hooks/useAuth';
 import { useChurch } from '../../../hooks/useChurch';
 import { useBranding } from '../../../context/BrandingContext';
@@ -66,7 +59,7 @@ import {
   Share2,
 } from '../../../components/icons';
 
-const USER_POSTS_STORAGE_KEY = 'evangile_user_feed_posts_v2';
+
 
 const POPULAR_VERSES = [
   { ref: 'Jean 3:16', verse: 'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.' },
@@ -76,7 +69,15 @@ const POPULAR_VERSES = [
   { ref: 'Jérémie 29:11', verse: 'Car je connais les projets que j’ai formés sur vous, dit l’Éternel, projets de paix et non de malheur, afin de vous donner un avenir et de l’espérance.' },
 ];
 
-export default function FacebookStyleHomeScreen() {
+export default function HomeScreen() {
+  const { user } = useAuth();
+  const { activeChurch } = useChurch();
+  const scope = (user?.id ?? 'guest') + ':' + (activeChurch?.id ?? 'personal');
+  return <Feed key={scope} storageKey={'evangile_notes:' + scope} />;
+}
+
+function Feed({ storageKey }: { storageKey: string }) {
+  const toast = useToast();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop, isTablet } = useResponsive();
@@ -92,9 +93,6 @@ export default function FacebookStyleHomeScreen() {
   const [versePickerOpen, setVersePickerOpen] = useState(false);
   const [newPostText, setNewPostText] = useState('');
   const [attachedVerse, setAttachedVerse] = useState<{ ref: string; verse: string } | null>(null);
-  const [viewerVisible, setViewerVisible] = useState(false);
-  const [activeStoryIndex, setActiveStoryIndex] = useState(0);
-
   // Recherche dynamique
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,27 +105,20 @@ export default function FacebookStyleHomeScreen() {
   const [activeCommentPost, setActiveCommentPost] = useState<{ id: string; title: string } | null>(null);
   const [newCommentInput, setNewCommentInput] = useState('');
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Array<{ id: string; author: string; text: string; time: string }>>>({
-    'post-culte': [
-      { id: 'c1', author: 'Pasteur Samuel', text: 'Soyez tous les bienvenus dimanche !', time: 'Il y a 45 min' },
-      { id: 'c2', author: 'Sœur Marie-Noëlle', text: 'Amen, nous serons là avec toute la famille !', time: 'Il y a 30 min' },
-    ],
-    'post-verse': [
-      { id: 'c3', author: 'Frère David', text: 'Gloire à Dieu pour cette promesse divine.', time: 'Il y a 1 h' },
-    ],
   });
 
   // Données de l'utilisateur
-  const firstName = greetingFirstName(profile?.full_name || user?.user_metadata?.full_name) || 'Jean-Baptiste';
-  const churchName = activeChurch?.name || 'Église Évangile de Vie';
+  const firstName = greetingFirstName(profile?.full_name || user?.user_metadata?.full_name) || (user ? 'Membre' : 'Visiteur');
+  const churchName = activeChurch?.name || 'Évangile Connect';
 
   // Charger les publications utilisateur sauvegardées
   useEffect(() => {
-    readJson<any[]>(USER_POSTS_STORAGE_KEY, []).then((saved) => {
+    readJson<any[]>(storageKey, []).then((saved) => {
       if (saved && Array.isArray(saved) && saved.length > 0) {
         setUserCreatedPosts(saved);
       }
     });
-  }, []);
+  }, [storageKey]);
 
   // 1. Verset du jour
   const ref = SUGGESTED_REFERENCES[new Date().getDate() % SUGGESTED_REFERENCES.length];
@@ -139,7 +130,7 @@ export default function FacebookStyleHomeScreen() {
   const verseText =
     verseQuery.data?.verses.find((v) => v.verse === ref.verse)?.text ||
     "Remets ton sort à l'Éternel, confie-toi en lui, et il agira.";
-  const verseRef = ref.label || 'Psaume 37:5';
+  const verseRef = verseQuery.data?.verses.some(v => v.verse === ref.verse) ? ref.label : 'Psaume 37:5';
 
   // 2. Annonces d'église
   const announcementsQuery = useQuery({
@@ -155,11 +146,20 @@ export default function FacebookStyleHomeScreen() {
     enabled: Boolean(churchId && user?.id),
     staleTime: 30_000,
   });
-  const unreadCount = unreadQuery.data ?? 3;
+  const unreadCount = unreadQuery.data ?? 0;
+  const publicFeed = useQuery({
+    queryKey: ['public-feed', 'home'],
+    queryFn: async () => {
+      const rows = await getPublicFeed();
+      if (!rows) throw new Error('Fil public indisponible');
+      return rows;
+    },
+    retry: 1,
+  });
 
   // Interactions locales (likes & prières)
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({
-    'post-culte': true,
+
   });
 
   const toggleLike = (postId: string) => {
@@ -197,31 +197,36 @@ export default function FacebookStyleHomeScreen() {
     setNewCommentInput('');
   };
 
-  const handlePublishPost = () => {
+  const handlePublishPost = async () => {
     if (!newPostText.trim()) return;
     const postId = `user-post-${Date.now()}`;
     const newPost: SocialFeedPostProps = {
       id: postId,
       churchName: churchName,
       authorName: firstName,
-      publishedAgo: "À l'instant",
-      contentTitle: 'Témoignage & Prière',
+      publishedAgo: formatDateTime(new Date().toISOString()),
+      contentTitle: 'Note personnelle',
       contentText: newPostText.trim(),
-      badgeLabel: 'Membre Vérifié',
-      likesCount: 1,
+      badgeLabel: 'Sur cet appareil',
+      likesCount: 0,
       commentsCount: 0,
       sharesCount: 0,
-      isLiked: true,
+      isLiked: false,
       verseHighlight: attachedVerse ? { verse: attachedVerse.verse, ref: attachedVerse.ref } : undefined,
       onLikePress: () => toggleLike(postId),
-      onCommentPress: () => openComments(postId, 'Témoignage & Prière'),
-      onSharePress: () => handleShare('Témoignage & Prière', newPostText.trim()),
+      onCommentPress: () => openComments(postId, 'Note personnelle'),
+      onSharePress: () => handleShare('Note personnelle', newPostText.trim()),
     };
 
     const nextList = [newPost, ...userCreatedPosts];
-    setUserCreatedPosts(nextList);
-    setLikedPosts((prev) => ({ ...prev, [postId]: true }));
-    writeJson(USER_POSTS_STORAGE_KEY, nextList).catch(() => undefined);
+    try {
+      await writeJson(storageKey, nextList);
+      setUserCreatedPosts(nextList);
+      toast.success('Note enregistrée sur cet appareil');
+    } catch {
+      toast.error('Enregistrement impossible');
+      return;
+    }
 
     setPostModalOpen(false);
     setNewPostText('');
@@ -243,190 +248,46 @@ export default function FacebookStyleHomeScreen() {
   // ------------------------------------------------------------------
   // STORIES VERTICALES
   // ------------------------------------------------------------------
-  const stories: SocialStory[] = useMemo(
-    () => [
-      {
-        id: 'story-add',
-        title: 'Créer une story',
-        authorName: 'Votre story',
-        imageSource: BRAND_IMAGES.memberAvatar,
-        isAddStory: true,
-        onPress: () => setCreateOpen(true),
-      },
-      {
-        id: 'story-direct',
-        title: 'Culte en direct',
-        authorName: churchName,
-        imageSource: BRAND_IMAGES.welcomeHero,
-        isLive: true,
-        onPress: () => {
-          setActiveStoryIndex(0);
-          setViewerVisible(true);
-        },
-      },
-      {
-        id: 'story-youth',
-        title: 'Jeunesse en action',
-        authorName: 'Réunion des Jeunes',
-        imageSource: BRAND_IMAGES.youthThumb,
-        onPress: () => {
-          setActiveStoryIndex(1);
-          setViewerVisible(true);
-        },
-      },
-      {
-        id: 'story-word',
-        title: 'Parole & Prière',
-        authorName: 'Méditation quotidienne',
-        imageSource: BRAND_IMAGES.onboardingWord,
-        onPress: () => {
-          setActiveStoryIndex(2);
-          setViewerVisible(true);
-        },
-      },
-      {
-        id: 'story-events',
-        title: 'Sortie Évangélisation',
-        authorName: 'Mission Abidjan',
-        imageSource: BRAND_IMAGES.onboardingEvents,
-        onPress: () => {
-          setActiveStoryIndex(3);
-          setViewerVisible(true);
-        },
-      },
-    ],
-    [churchName],
-  );
+  const stories: SocialStory[] = [
+    { id: 'quiz', title: 'Quiz biblique', authorName: 'Quiz biblique', imageSource: BRAND_IMAGES.onboardingImpact, onPress:()=>router.push('/public/quiz') },
+    { id: 'stories', title: 'Récits animés', authorName: 'Récits animés', imageSource: BRAND_IMAGES.onboardingWord, onPress:()=>router.push('/public/stories') },
+    { id: 'community', title: 'Témoignages et directs', authorName: 'Témoignages et directs', imageSource: BRAND_IMAGES.onboardingEvents, onPress:()=>router.push('/public/community') },
+    { id: 'prayers', title: 'Mur de prière', authorName: 'Prière', imageSource: BRAND_IMAGES.onboardingWord, onPress: () => router.push('/public/prayers') },
+    { id: 'discovery', title: 'Découvrir', authorName: 'Évangile Connect', imageSource: BRAND_IMAGES.onboardingCommunity, onPress: () => router.push('/public/discover') },
+    { id: 'bible', title: 'Lire la Bible', authorName: 'Parole', imageSource: BRAND_IMAGES.onboardingImpact, onPress: () => router.push('/(app)/(tabs)/bible') },
+    { id: 'media', title: 'Prédications', authorName: 'Médias', imageSource: BRAND_IMAGES.onboardingEvents, onPress: () => router.push('/(app)/(tabs)/media') },
+  ];
 
-  const storySlides: StorySlide[] = useMemo(
-    () => [
-      {
-        key: 'live-slide',
-        kicker: 'Culte Dominical',
-        title: 'Louange & Adoration en direct',
-        body: 'Rejoignez toute la communauté en direct ce dimanche. Que la gloire de Dieu se manifeste dans chaque foyer.',
-        meta: churchName,
-        palette: ['#0F1B36', '#1E3A8A', '#2563EB'],
-        cta: {
-          label: 'Regarder le direct',
-          onPress: () => {
-            setViewerVisible(false);
-            router.push('/(app)/(tabs)/media' as any);
-          },
-        },
-      },
-      {
-        key: 'youth-slide',
-        kicker: 'Jeunesse Connectée',
-        title: 'Impact Jeunesse & Foi',
-        body: 'Plus de 80 jeunes rassemblés pour la prière et la fraternité. Gloire à Jésus !',
-        meta: 'Ce samedi à 16h',
-        palette: ['#B45309', '#D4A84F', '#FEF3C7'],
-      },
-      {
-        key: 'verse-slide',
-        kicker: 'Verset Vivant',
-        title: 'Psaume 119:105',
-        body: '« Ta parole est une lampe à mes pieds et une lumière sur mon sentier. »',
-        meta: 'Méditation du jour',
-        palette: ['#15803D', '#22C55E', '#DCFCE7'],
-      },
-      {
-        key: 'mission-slide',
-        kicker: 'Sortie Missionnaire',
-        title: 'Évangélisation Cocody',
-        body: '48 personnes rencontrées et 31 suivis enregistrés dans la paix du Seigneur.',
-        meta: 'Département Évangélisation',
-        palette: ['#1E3A8A', '#3B82F6', '#93C5FD'],
-      },
-    ],
-    [churchName, router],
-  );
-
-  // ------------------------------------------------------------------
-  // LISTE DES PUBLICATIONS DU FIL
-  // ------------------------------------------------------------------
-  const staticPosts: SocialFeedPostProps[] = useMemo(() => {
-    return [
-      {
-        id: 'post-culte',
-        churchName: churchName,
-        authorName: 'Pasteur Samuel',
-        publishedAgo: 'Il y a 1 h',
-        contentTitle: 'Culte Spécial de Bénédiction & d’Actions de Grâce',
-        contentText:
-          'Frères et sœurs en Christ, nous vous invitons ce dimanche de 09h00 à 11h30 pour un temps exceptionnel dans la présence du Seigneur. Venez avec vos familles et vos amis !',
-        imageSource: BRAND_IMAGES.welcomeHero,
-        likesCount: 142 + (likedPosts['post-culte'] ? 1 : 0),
-        commentsCount: (commentsByPost['post-culte']?.length ?? 2),
-        sharesCount: 14,
-        isLiked: Boolean(likedPosts['post-culte']),
-        onLikePress: () => toggleLike('post-culte'),
-        onCommentPress: () => openComments('post-culte', 'Culte Spécial de Bénédiction'),
-        onSharePress: () =>
-          handleShare(
-            'Culte Spécial de Bénédiction',
-            'Frères et sœurs en Christ, nous vous invitons ce dimanche de 09h00 à 11h30 pour un temps exceptionnel dans la présence du Seigneur.',
-          ),
-        onHeaderPress: () => router.push('/(auth)/select-church' as any),
-      },
-      {
-        id: 'post-verse',
-        churchName: churchName,
-        authorName: 'Département Enseignement',
-        publishedAgo: 'Ce matin à 07h00',
-        contentTitle: 'Méditation et promesse divine du jour',
-        contentText:
-          'Que cette parole vivante affermisse votre cœur face à tous les défis de cette semaine. Dieu est fidèle et agit pour ceux qui se confient en Lui.',
-        verseHighlight: {
-          verse: verseText,
-          ref: verseRef,
-        },
-        likesCount: 89 + (likedPosts['post-verse'] ? 1 : 0),
-        commentsCount: (commentsByPost['post-verse']?.length ?? 1),
-        sharesCount: 35,
-        isLiked: Boolean(likedPosts['post-verse']),
-        onLikePress: () => toggleLike('post-verse'),
-        onCommentPress: () => openComments('post-verse', 'Méditation et promesse divine du jour'),
-        onSharePress: () => handleShare('Méditation du jour', `${verseText} (${verseRef})`),
-      },
-      {
-        id: 'post-youth',
-        churchName: churchName,
-        authorName: 'Comité de la Jeunesse',
-        publishedAgo: 'Il y a 3 h',
-        contentTitle: 'Rassemblement des jeunes chrétiens d’Abidjan',
-        contentText:
-          'Gloire à Dieu pour ces moments d’édification, de chants et de partage de la Parole. Retrouvez toutes les photos et les moments forts dans notre espace communauté !',
-        imageSource: BRAND_IMAGES.youthThumb,
-        likesCount: 67 + (likedPosts['post-youth'] ? 1 : 0),
-        commentsCount: (commentsByPost['post-youth']?.length ?? 0),
-        sharesCount: 5,
-        isLiked: Boolean(likedPosts['post-youth']),
-        onLikePress: () => toggleLike('post-youth'),
-        onCommentPress: () => openComments('post-youth', 'Rassemblement des jeunes chrétiens d’Abidjan'),
-        onSharePress: () =>
-          handleShare(
-            'Rassemblement des jeunes chrétiens d’Abidjan',
-            'Gloire à Dieu pour ces moments d’édification, de chants et de partage de la Parole.',
-          ),
-      },
-    ];
-  }, [churchName, verseText, verseRef, likedPosts, commentsByPost]);
-
-  // Fusionner les publications créées avec les publications officielles
   const allPosts = useMemo(() => {
-    const updatedUserPosts = userCreatedPosts.map((p) => ({
+    const announcements = announcementsQuery.data ?? [];
+    const ids = new Set(announcements.map(a => a.id));
+    const posts: SocialFeedPostProps[] = [
+      ...userCreatedPosts,
+      ...announcements.map(a => ({
+        id: 'announcement-' + a.id, churchName, contentTitle: a.title, contentText: a.body,
+        publishedAgo: formatDateTime(a.published_at), badgeLabel: 'Annonce',
+        onHeaderPress: () => router.push('/(app)/announcements'),
+      })),
+      ... (publicFeed.data ?? []).filter(p => p.source !== 'announcement' || !ids.has(p.id)).map(p => ({
+        id: p.source + '-' + p.id, churchName: p.church_name, contentTitle: p.title,
+        contentText: p.body ?? '', publishedAgo: formatDateTime(p.published_at),
+        imageSource: p.thumbnail_url ? { uri: p.thumbnail_url } : undefined,
+        badgeLabel: p.source === 'media' ? 'Média' : 'Public',
+        onHeaderPress: p.source === 'media' ? () => router.push('/(app)/(tabs)/media') : undefined,
+      })),
+      { id: 'verse-' + verseRef, churchName: 'Parole du jour', publishedAgo: verseRef,
+        verseHighlight: { verse: verseText, ref: verseRef }, onHeaderPress: () => router.push('/(app)/(tabs)/bible') },
+    ];
+    return posts.map(p => ({
       ...p,
       isLiked: Boolean(likedPosts[p.id]),
-      likesCount: (p.likesCount ?? 0) + (likedPosts[p.id] ? 1 : 0),
-      commentsCount: commentsByPost[p.id]?.length ?? p.commentsCount,
+      likesCount: likedPosts[p.id] ? 1 : 0,
+      commentsCount: commentsByPost[p.id]?.length ?? 0,
       onLikePress: () => toggleLike(p.id),
-      onCommentPress: () => openComments(p.id, p.contentTitle || 'Témoignage'),
-      onSharePress: () => handleShare(p.contentTitle || 'Témoignage', p.contentText ?? ''),
+      onCommentPress: () => openComments(p.id, p.contentTitle || verseRef),
+      onSharePress: () => handleShare(p.contentTitle || verseRef, p.contentText || verseText),
     }));
-    return [...updatedUserPosts, ...staticPosts];
-  }, [userCreatedPosts, staticPosts, likedPosts, commentsByPost]);
+  }, [userCreatedPosts, publicFeed.data, announcementsQuery.data, churchName, verseText, verseRef, likedPosts, commentsByPost, router]);
 
   // Filtrage avec la barre de recherche
   const displayedPosts = useMemo(() => {
@@ -487,7 +348,7 @@ export default function FacebookStyleHomeScreen() {
                 <Church size={22} color={colors.primary} />
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.churchBadgeTitle} numberOfLines={1}>{churchName}</Text>
-                  <Text style={styles.churchBadgeCity}>{activeChurch?.city || 'Abidjan'}, {activeChurch?.country || "Côte d'Ivoire"}</Text>
+                  <Text style={styles.churchBadgeCity}>{[activeChurch?.city, activeChurch?.country].filter(Boolean).join(', ')}</Text>
                 </View>
               </View>
               <View style={styles.memberRow}>
@@ -543,8 +404,8 @@ export default function FacebookStyleHomeScreen() {
             contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
             refreshControl={
               <RefreshControl
-                refreshing={announcementsQuery.isRefetching}
-                onRefresh={() => announcementsQuery.refetch()}
+                refreshing={publicFeed.isRefetching || announcementsQuery.isRefetching}
+                onRefresh={() => { void publicFeed.refetch(); if (churchId) void announcementsQuery.refetch(); }}
                 colors={[colors.primary]}
               />
             }
@@ -558,7 +419,7 @@ export default function FacebookStyleHomeScreen() {
                   onSubmitPost={handlePublishPost}
                   onPressPrompt={() => setPostModalOpen(true)}
                   onPressLive={() => router.push('/(app)/(tabs)/media' as any)}
-                  onPressPhoto={() => setPostModalOpen(true)}
+                  onPressPrayer={() => router.push('/public/prayers')}
                   onPressVerse={() => {
                     setVersePickerOpen(true);
                   }}
@@ -566,6 +427,11 @@ export default function FacebookStyleHomeScreen() {
 
                 {/* Rangée de Stories Rectangulaires Verticales */}
                 <SocialStoriesRail stories={stories} />
+                {publicFeed.isError && (
+                  <TouchableOpacity onPress={() => void publicFeed.refetch()} style={styles.searchResultsInfo} accessibilityRole="button">
+                    <Text style={styles.searchResultsText}>Fil public indisponible · Réessayer</Text>
+                  </TouchableOpacity>
+                )}
 
                 {/* Indicateur de recherche active */}
                 {searchQuery ? (
@@ -606,25 +472,6 @@ export default function FacebookStyleHomeScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Cultes & Rassemblements */}
-            <View style={styles.desktopCard}>
-              <Text style={styles.desktopSectionTitle}>Cultes & Rassemblements</Text>
-              <View style={styles.serviceItem}>
-                <View style={styles.serviceDot} />
-                <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text style={styles.serviceName}>Grand Culte de Célébration</Text>
-                  <Text style={styles.serviceTime}>Dimanche • 09h00 - 11h30</Text>
-                </View>
-              </View>
-              <View style={styles.serviceItem}>
-                <View style={[styles.serviceDot, { backgroundColor: colors.gold }]} />
-                <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text style={styles.serviceName}>Prière & Intercession</Text>
-                  <Text style={styles.serviceTime}>Mercredi • 18h30 - 20h00</Text>
-                </View>
-              </View>
-            </View>
-
             {/* Dernières Annonces Officielles */}
             <View style={styles.desktopCard}>
               <Text style={styles.desktopSectionTitle}>Annonces Prioritaires</Text>
@@ -654,7 +501,7 @@ export default function FacebookStyleHomeScreen() {
         <View style={styles.composeModalOverlay}>
           <View style={[styles.composeModalBox, { paddingTop: insets.top + 10 }]}>
             <View style={styles.composeModalHead}>
-              <Text style={styles.composeModalTitle}>Créer une publication</Text>
+              <Text style={styles.composeModalTitle}>Ma note personnelle</Text>
               <TouchableOpacity onPress={() => setPostModalOpen(false)} style={styles.composeCloseBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <X size={20} color={colors.textPrimary} />
               </TouchableOpacity>
@@ -666,7 +513,7 @@ export default function FacebookStyleHomeScreen() {
               </View>
               <View>
                 <Text style={styles.composeUserName}>{firstName}</Text>
-                <Text style={styles.composePrivacyTag}>🌐 Public · {churchName}</Text>
+                <Text style={styles.composePrivacyTag}>Sur cet appareil uniquement</Text>
               </View>
             </View>
 
@@ -688,7 +535,7 @@ export default function FacebookStyleHomeScreen() {
 
             <TextInput
               style={styles.composeInput}
-              placeholder="Que voulez-vous partager avec l’église aujourd’hui ?"
+              placeholder="Une pensée à conserver…"
               placeholderTextColor={colors.textSecondary}
               multiline
               autoFocus
@@ -712,7 +559,7 @@ export default function FacebookStyleHomeScreen() {
                 disabled={!newPostText.trim()}
                 style={[styles.composeSubmitBtn, !newPostText.trim() && { backgroundColor: '#CBD5E1' }]}
               >
-                <Text style={styles.composeSubmitText}>Publier</Text>
+                <Text style={styles.composeSubmitText}>Enregistrer</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -797,7 +644,7 @@ export default function FacebookStyleHomeScreen() {
             <View style={styles.commentInputRow}>
               <TextInput
                 style={styles.commentTextInput}
-                placeholder="Écrire un commentaire d'édification…"
+                placeholder="Note pour cette session…"
                 placeholderTextColor={colors.textSecondary}
                 value={newCommentInput}
                 onChangeText={setNewCommentInput}
@@ -813,14 +660,6 @@ export default function FacebookStyleHomeScreen() {
           </View>
         </View>
       </Modal>
-
-      {/* 6. VISIONNEUSE PLEIN ÉCRAN DES STORIES */}
-      <StoryViewer
-        visible={viewerVisible}
-        slides={storySlides}
-        startIndex={activeStoryIndex}
-        onClose={() => setViewerVisible(false)}
-      />
 
       {/* 7. TIROIR LATÉRAL & ACTIONS */}
       <MainMenuDrawer

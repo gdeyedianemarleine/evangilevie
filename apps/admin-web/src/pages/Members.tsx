@@ -9,7 +9,7 @@ import { useChurch } from '../context/AuthContext';
 import { countRows, generateInviteToken, qk } from '../lib/api';
 import { DataError, PAGE_SIZE, rangeFor, sanitizeSearch, unwrap } from '../lib/postgrest';
 import { MEMBER_STATUS, formatDate, formatDateTime, labelOf, relativeTime } from '../lib/format';
-import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../lib/permissions';
+import { CREATION_RIGHTS, getPermissions, ROLE_DESCRIPTIONS, ROLE_LABELS } from '../lib/permissions';
 import { exportCsv } from '../lib/csv';
 import { useDebounce } from '../lib/hooks';
 import {
@@ -74,6 +74,7 @@ const MembersTab: React.FC = () => {
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [target, setTarget] = useState<MemberRow | null>(null);
   const [exporting, setExporting] = useState(false);
   const term = useDebounce(search);
   useEffect(() => setPage(1), [term, role, status]);
@@ -82,7 +83,7 @@ const MembersTab: React.FC = () => {
     const clean = sanitizeSearch(term);
     let q = supabase
       .from('church_members')
-      .select(`id, church_id, user_id, role, status, created_at, profile:profiles${clean ? '!inner' : ''}(id, full_name, email, phone)`, count ? { count: 'exact' } : undefined)
+      .select(`*, profile:profiles${clean ? '!inner' : ''}(id, full_name, email, phone)`, count ? { count: 'exact' } : undefined)
       .eq('church_id', churchId);
     if (clean) q = q.or(`full_name.ilike.*${clean}*,email.ilike.*${clean}*`, { referencedTable: 'profiles' });
     if (role) q = q.eq('role', role);
@@ -286,6 +287,11 @@ const MembersTab: React.FC = () => {
                       </td>
                       <td data-label="Depuis">{formatDate(m.created_at)}</td>
                       <td className="row-actions">
+                        {!locked && m.status === 'active' && (
+                          <Button variant="secondary" size="sm" onClick={() => setTarget(m)}>
+                            Droits{m.denied_permissions?.length ? ` (−${m.denied_permissions.length})` : ''}
+                          </Button>
+                        )}
                         {!locked && m.status === 'pending' && (
                           <IconButton label="Valider l’adhésion" onClick={() => onStatus(m, 'active')}>
                             <UserCheck size={16} />
@@ -316,11 +322,65 @@ const MembersTab: React.FC = () => {
           <Pagination page={page} pageSize={PAGE_SIZE} total={list.data.total} onChange={setPage} />
         </>
       )}
+      {target && <MemberRights member={target} name={name(target)} onClose={() => setTarget(null)} />}
     </>
   );
 };
 
 // --------------------------------------------------------------------
+const MemberRights: React.FC<{ member: MemberRow; name: string; onClose: () => void }> = ({ member, name, onClose }) => {
+  const { churchId, userId, isChurchAdmin } = useChurch();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const base = getPermissions(member.role);
+  const original = member.denied_permissions;
+  const [denied, setDenied] = useState(original ?? []);
+  const changed = denied.length !== original?.length || denied.some(id => !original?.includes(id));
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!original || !isChurchAdmin || member.user_id === userId || member.role === 'super_admin') {
+        throw new DataError('Modification non autorisée.');
+      }
+      const rows = unwrap(await supabase.from('church_members')
+        .update({ denied_permissions: denied })
+        .eq('church_id', churchId).eq('id', member.id).eq('status', 'active').eq('role', member.role)
+        .eq('denied_permissions', `{${original.join(',')}}`).select('id')) as unknown[];
+      if (!rows?.length) throw new DataError('Adhésion modifiée ou accès refusé. Fermez puis rouvrez la fiche.');
+    },
+    onSuccess: () => {
+      toast.success('Droits mis à jour pour cette église.');
+      qc.invalidateQueries({ queryKey: qk.audit(churchId) });
+      onClose();
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.members(churchId) }),
+    onError: e => toast.error(e),
+  });
+  return (
+    <Modal open title="Droits individuels" description={name} size="sm" onClose={() => { if (!save.isPending) onClose(); }}
+      footer={<>
+        <Button variant="secondary" disabled={save.isPending} onClick={onClose}>Annuler</Button>
+        <Button disabled={!original || !changed} loading={save.isPending} onClick={() => save.mutate()}>Enregistrer</Button>
+      </>}>
+      {!original ? <p role="status">La gestion des droits individuels nécessite la migration Supabase des permissions.</p> : (
+        <div className="form-stack">
+          <p><strong>{ROLE_LABELS[member.role]}</strong> · Décochez une action pour la retirer à cette personne dans cette église.</p>
+          <fieldset className="member-rights" disabled={save.isPending}>
+            <legend className="sr-only">Actions autorisées</legend>
+            {CREATION_RIGHTS.map(({ id, label, field }) => (
+              <label key={id} className="check">
+                <input type="checkbox" disabled={!base[field]} checked={base[field] && !denied.includes(id)}
+                  onChange={e => setDenied(e.target.checked ? denied.filter(value => value !== id) : [...denied, id])} />
+                <span>{label}{!base[field] && <small className="cell-sub">Hors du rôle</small>}</span>
+              </label>
+            ))}
+          </fieldset>
+          <Button variant="ghost" size="sm" disabled={!denied.length || save.isPending} onClick={() => setDenied([])}>Rétablir les droits du rôle</Button>
+        </div>
+      )}
+    </Modal>
+  );
+};
+
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email('E-mail invalide.').max(255),
   role: z.enum(['member', 'group_leader', 'admin']),
@@ -520,6 +580,7 @@ const InvitationsTab: React.FC = () => {
 
 // --------------------------------------------------------------------
 const ACTION_LABELS: Record<string, string> = {
+  'member.permissions_updated': 'Droits individuels modifiés',
   'member.added': 'Membre ajouté',
   'member.removed': 'Membre retiré',
   'member.role_updated': 'Rôle / statut modifié',
@@ -557,6 +618,9 @@ const HistoryTab: React.FC = () => {
                   <div className="timeline-meta">
                     {relativeTime(l.created_at)} · {formatDateTime(l.created_at)}
                   </div>
+                  {l.action === 'member.permissions_updated' && Array.isArray(md.after) && (
+                    <div className="timeline-meta">Restrictions · {CREATION_RIGHTS.filter(r => md.after.includes(r.id)).map(r => r.label).join(', ') || 'Aucune'}</div>
+                  )}
                   {(md.old_role || md.new_role || md.role) && (
                     <div className="timeline-meta">
                       {md.old_role && md.new_role && md.old_role !== md.new_role && `Rôle : ${ROLE_LABELS[md.old_role as MemberRole] ?? md.old_role} → ${ROLE_LABELS[md.new_role as MemberRole] ?? md.new_role}. `}
@@ -577,6 +641,8 @@ const HistoryTab: React.FC = () => {
 const PERMISSION_ROWS: { label: string; roles: MemberRole[] }[] = [
   { label: 'Enregistrer une personne rencontrée', roles: ['member', 'group_leader', 'admin', 'super_admin'] },
   { label: 'Planifier un suivi (avec consentement)', roles: ['member', 'group_leader', 'admin', 'super_admin'] },
+  { label: 'Déposer un compte rendu', roles: ['member', 'group_leader', 'admin', 'super_admin'] },
+  { label: 'Exporter les données CSV', roles: ['admin', 'super_admin'] },
   { label: 'Créer des campagnes et des groupes', roles: ['group_leader', 'admin', 'super_admin'] },
   { label: 'Valider les comptes rendus', roles: ['admin', 'super_admin'] },
   { label: 'Gérer les membres et les rôles', roles: ['admin', 'super_admin'] },

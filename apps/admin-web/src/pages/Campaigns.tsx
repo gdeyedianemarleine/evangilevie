@@ -53,7 +53,7 @@ function goals(c: Campaign) {
 }
 
 export const Campaigns: React.FC = () => {
-  const { churchId, permissions } = useChurch();
+  const { churchId, permissions, isChurchAdmin, userId } = useChurch();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [when, setWhen] = useState('');
@@ -158,7 +158,7 @@ export const Campaigns: React.FC = () => {
                         <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setDetail(c); }}>
                           Détails
                         </Button>
-                        {permissions.createCampaign && (
+                        {(isChurchAdmin || c.leader_id === userId) && (
                           <IconButton label={`Modifier ${c.title}`} onClick={(e) => { e.stopPropagation(); setEditing(c); }}>
                             <Pencil size={16} />
                           </IconButton>
@@ -174,7 +174,7 @@ export const Campaigns: React.FC = () => {
         </>
       )}
 
-      {editing && <CampaignFormModal campaign={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && (editing !== 'new' || permissions.createCampaign) && <CampaignFormModal campaign={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       {detail && <CampaignDetail campaign={detail} onClose={() => setDetail(null)} onEdit={() => { setEditing(detail); setDetail(null); }} />}
     </>
   );
@@ -400,7 +400,7 @@ const CampaignDetail: React.FC<{ campaign: Campaign; onClose: () => void; onEdit
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Badge tone={labelOf(CAMPAIGN_STATUS, campaign.status).tone}>{labelOf(CAMPAIGN_STATUS, campaign.status).label}</Badge>
         <span style={{ flex: 1 }} />
-        {permissions.createCampaign && canManage && (
+        {canManage && (
           <Button variant="secondary" size="sm" icon={<Pencil size={14} />} onClick={onEdit}>
             Modifier
           </Button>
@@ -474,7 +474,7 @@ const CampaignDetail: React.FC<{ campaign: Campaign; onClose: () => void; onEdit
       <Card
         title="Comptes rendus"
         actions={
-          <Button size="sm" icon={<FilePlus2 size={14} />} onClick={() => setReportOpen(true)}>
+          permissions.createReport && <Button size="sm" icon={<FilePlus2 size={14} />} onClick={() => setReportOpen(true)}>
             Nouveau compte rendu
           </Button>
         }
@@ -503,7 +503,7 @@ const CampaignDetail: React.FC<{ campaign: Campaign; onClose: () => void; onEdit
       </Card>
 
       <ReportFormModal
-        open={reportOpen}
+        open={permissions.createReport && reportOpen}
         onClose={() => setReportOpen(false)}
         campaignId={campaign.id}
         onDone={() => qc.invalidateQueries({ queryKey: [...qk.campaigns(churchId), 'detail', campaign.id] })}

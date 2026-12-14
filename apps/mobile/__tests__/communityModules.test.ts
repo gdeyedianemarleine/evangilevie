@@ -100,6 +100,10 @@ describe('Modules communautaires (Écrans 9 à 42)', () => {
 
   describe('submitPastoralRequest', () => {
     it('enregistre une requête de prière avec consentement explicite', async () => {
+      const request = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => ({
+        ok: true, status: 201, headers: { get: () => null },
+        text: async () => JSON.stringify([{ ...JSON.parse(String(init?.body)), id: 'server-id', status: 'submitted' }]),
+      } as unknown as Response));
       const req = await submitPastoralRequest({
         churchId: 'church-test-123',
         userId: 'user-789',
@@ -112,7 +116,9 @@ describe('Modules communautaires (Écrans 9 à 42)', () => {
         consentGiven: true,
       });
 
-      expect(req.id).toMatch(/^pr-\d+$/);
+      expect(request.mock.calls[0][0]).toContain('/rest/v1/pastoral_requests');
+      request.mockRestore();
+      expect(req.id).toBe('server-id');
       expect(req.requester_name).toBe('Marc Yao');
       expect(req.status).toBe('submitted');
       expect(req.consent_given).toBe(true);

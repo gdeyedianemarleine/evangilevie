@@ -7,8 +7,9 @@
 // consentement actif (le RLS de follow_ups l'impose également).
 // ====================================================================
 
+import { contactFields } from './personForm';
 import { supabase } from './supabase';
-import { DataError, isMissingRelation, unwrap } from './postgrest';
+import { DataError, unwrap } from './postgrest';
 import { currentUserId, logChurchAudit } from './api';
 import type { ContactConsent, EvangelizedPerson, FollowUp } from '../types';
 
@@ -56,15 +57,21 @@ export function actionAllowed(action: FollowUp['action_type'], channels: string[
 async function tryRpc<T>(fn: string, params: Record<string, unknown>): Promise<T | undefined> {
   const { data, error } = await supabase.rpc(fn, params);
   if (error) {
-    if (isMissingRelation(error)) return undefined;
+    if (error.code === 'PGRST202') return undefined;
     throw new DataError(error.message, error.code);
   }
   return (data ?? null) as T;
 }
 
 export async function recordConsent(churchId: string, personId: string, channels: string[]): Promise<void> {
-  const viaRpc = await tryRpc('grant_person_consent', { p_person_id: personId, p_channels: channels });
-  if (viaRpc !== undefined) return;
+  if (!channels.length) throw new DataError('Sélectionnez au moins un canal.');
+  const viaRpc = await tryRpc<ContactConsent>('grant_person_consent', { p_person_id: personId, p_channels: channels });
+  if (viaRpc !== undefined) {
+    if (!viaRpc?.id || viaRpc.person_id !== personId || viaRpc.church_id !== churchId || !viaRpc.consent_given || viaRpc.revoked_at) {
+      throw new DataError('Accord non confirmé. Actualisez la fiche avant de réessayer.');
+    }
+    return;
+  }
   const userId = await currentUserId();
   const now = new Date().toISOString();
   unwrap(
@@ -82,8 +89,13 @@ export async function recordConsent(churchId: string, personId: string, channels
 
 /** Retrait du consentement : horodaté, motivé, irréversible pour cet enregistrement. */
 export async function revokeConsent(churchId: string, personId: string, reason?: string): Promise<void> {
-  const viaRpc = await tryRpc('revoke_person_consent', { p_person_id: personId, p_reason: reason ?? null });
-  if (viaRpc !== undefined) return;
+  const viaRpc = await tryRpc<{ person_id: string; follow_up_status: string }>('revoke_person_consent', { p_person_id: personId, p_reason: reason ?? null });
+  if (viaRpc !== undefined) {
+    if (viaRpc?.person_id !== personId || !['stopped_by_person', 'to_delete'].includes(viaRpc.follow_up_status)) {
+      throw new DataError('Retrait non confirmé. Actualisez la fiche avant de réessayer.');
+    }
+    return;
+  }
   const userId = await currentUserId();
   const now = new Date().toISOString();
   const { data: active, error } = await supabase
@@ -120,53 +132,31 @@ export async function revokeConsent(churchId: string, personId: string, reason?:
     );
   }
 
-  // Défense en profondeur (le trigger le fait déjà côté base).
-  await supabase
-    .from('follow_ups')
-    .update({ status: 'cancelled', result_notes: 'Annulé : retrait du consentement' })
-    .eq('church_id', churchId)
-    .eq('person_id', personId)
-    .eq('status', 'pending');
-  await supabase.from('evangelized_people').update({ follow_up_status: 'stopped_by_person' }).eq('id', personId).eq('church_id', churchId);
-
   await logChurchAudit(churchId, 'consent.revoked', 'evangelized_person', personId, { reason: reason ?? null });
 }
 
 /** Anonymisation (droit à l'effacement) : suppression des données identifiantes. */
 export async function anonymizePerson(churchId: string, personId: string): Promise<void> {
-  const viaRpc = await tryRpc('anonymize_person', { p_person_id: personId });
-  if (viaRpc !== undefined) return;
-  await revokeConsent(churchId, personId, 'Demande de suppression des données');
-  unwrap(
-    await supabase
-      .from('evangelized_people')
-      .update({
-        first_name: 'Personne anonymisée',
-        last_name: null,
-        phone: null,
-        email: null,
-        general_area: null,
-        notes: null,
-        follow_up_status: 'to_delete',
-      })
-      .eq('id', personId)
-      .eq('church_id', churchId),
-  );
-  await logChurchAudit(churchId, 'person.anonymized', 'evangelized_person', personId);
+  if (!churchId) throw new DataError('Église non sélectionnée.');
+  const result = unwrap(await supabase.rpc('anonymize_person', { p_person_id: personId })) as
+    { person_id: string; anonymized_at: string } | null;
+  if (result?.person_id !== personId || !result.anonymized_at) {
+    throw new DataError('Anonymisation non confirmée. Actualisez la fiche avant de réessayer.');
+  }
 }
 
 export async function setFollowUpStatus(
   churchId: string,
   followUpId: string,
-  status: 'completed' | 'cancelled' | 'pending',
+  status: 'completed' | 'cancelled',
   notes?: string,
 ): Promise<void> {
   const payload: Record<string, unknown> = { status };
   if (status === 'completed') payload.completed_at = new Date().toISOString();
   if (notes !== undefined) payload.result_notes = notes || null;
-  const res = await supabase.from('follow_ups').update(payload).eq('id', followUpId).eq('church_id', churchId).select('id');
+  const res = await supabase.from('follow_ups').update(payload).eq('id', followUpId).eq('church_id', churchId).eq('status', 'pending').select('id');
   const rows = unwrap(res) as { id: string }[];
-  if (!rows.length) throw new DataError('Modification refusée : seuls la personne assignée et les administrateurs peuvent modifier ce suivi.', '42501');
+  if (!rows.length) throw new DataError('Ce suivi a déjà été traité ou vous n’avez plus accès à cette action. Actualisez la liste.', '42501');
 }
 
 export interface NewPersonInput {
@@ -180,29 +170,23 @@ export interface NewPersonInput {
   notes: string | null;
 }
 
-/** Création atomique fiche + consentement (RPC create_person_with_consent, repli direct sinon). */
+/** Une seule transaction pour ne jamais créer une fiche partielle ou en double. */
 export async function createPerson(
   churchId: string,
   person: NewPersonInput,
   consent: { given: boolean; channels: string[] },
 ): Promise<string> {
-  const viaRpc = await tryRpc<{ person: { id: string } }>('create_person_with_consent', {
+  if (consent.given && !consent.channels.length) throw new DataError('Sélectionnez au moins un canal.');
+  const fields = contactFields(consent.given ? consent.channels : []);
+  const result = unwrap(await supabase.rpc('create_person_with_consent', {
     p_church_id: churchId,
-    p_person: person,
+    p_person: { ...person, phone: fields.phone ? person.phone : null, email: fields.email ? person.email : null },
     p_consent: consent.given ? { given: true, channels: consent.channels, collection_method: 'digital' } : null,
-  });
-  if (viaRpc !== undefined && viaRpc?.person?.id) return viaRpc.person.id;
-
-  const userId = await currentUserId();
-  const created = unwrap(
-    await supabase
-      .from('evangelized_people')
-      .insert({ ...person, church_id: churchId, recorded_by: userId, follow_up_status: consent.given ? 'accepted' : 'none' })
-      .select('id')
-      .single(),
-  ) as { id: string };
-  if (consent.given) await recordConsent(churchId, created.id, consent.channels);
-  return created.id;
+  })) as { person: { id: string; church_id: string }; consent_id: string | null } | null;
+  if (!result?.person?.id || result.person.church_id !== churchId || (consent.given && !result.consent_id)) {
+    throw new DataError('Création non confirmée. Vérifiez la liste des personnes avant de réessayer.');
+  }
+  return result.person.id;
 }
 
 /** Revue d'un compte rendu (RPC review_campaign_report, repli direct sinon). */

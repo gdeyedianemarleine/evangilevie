@@ -259,3 +259,21 @@ describe('Menus personnalisés par rôle', () => {
     }
   });
 });
+
+describe('Restrictions individuelles par adhésion', () => {
+  const rights: Permission[] = ['people.create', 'followups.create', 'groups.create', 'campaigns.create', 'campaigns.report'];
+  it.each(rights)('retire uniquement %s sans changer le rôle', (right) => {
+    const ctx = { hasChurch: true, denied: [right] };
+    for (const role of CHURCH_ROLES) {
+      expect(permissionsFor(role, ctx)).toEqual(permissionsFor(role).filter(p => p !== right));
+      expect(() => assertCan(role, right, ctx)).toThrow(PermissionDeniedError);
+    }
+    expect(can('group_leader', right, { hasChurch: true })).toBe(true);
+  });
+  it('conserve la lecture et le retrait de consentement même sans droit de création', () => {
+    const ctx = { hasChurch: true, denied: rights };
+    expect(getPermissions('admin', ctx)).toMatchObject({ recordEncounter: false, createCampaign: false, createGroup: false, viewPeople: true });
+    expect(can('member', 'consent.revoke', ctx)).toBe(true);
+    expect(can('member', 'members.manage_roles', ctx)).toBe(false);
+  });
+});

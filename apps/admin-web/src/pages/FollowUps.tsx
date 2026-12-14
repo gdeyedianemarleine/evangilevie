@@ -34,6 +34,7 @@ export const FollowUps: React.FC = () => {
   const qc = useQueryClient();
   const [status, setStatus] = useState('pending');
   const [scope, setScope] = useState(isChurchAdmin ? 'all' : 'mine');
+  const effectiveStatus = scope === 'overdue' ? 'pending' : status;
   const [action, setAction] = useState('');
   const [page, setPage] = useState(1);
   const [completing, setCompleting] = useState<FollowUp | null>(null);
@@ -45,29 +46,35 @@ export const FollowUps: React.FC = () => {
   const list = useQuery({
     queryKey: [...qk.followUps(churchId), { status, scope, action, page }],
     placeholderData: keepPreviousData,
+    refetchInterval: scope === 'overdue' ? 60_000 : false,
     queryFn: async () => {
       const [from, to] = rangeFor(page);
       let q = supabase
         .from('follow_ups')
         .select('*, person:evangelized_people(id, first_name, last_name, follow_up_status)', { count: 'exact' })
         .eq('church_id', churchId);
-      if (status) q = q.eq('status', status);
+      if (effectiveStatus) q = q.eq('status', effectiveStatus);
       if (action) q = q.eq('action_type', action);
       if (scope === 'mine') q = q.eq('assigned_to', userId);
-      if (scope === 'overdue') q = q.eq('status', 'pending').lt('scheduled_date', new Date().toISOString());
-      const res = await q.order('scheduled_date', { ascending: status === 'pending' }).range(from, to);
+      if (scope === 'overdue') q = q.lt('scheduled_date', new Date().toISOString());
+      const res = await q.order('scheduled_date', { ascending: effectiveStatus === 'pending' }).range(from, to);
       if (res.error) throw new DataError(res.error.message, res.error.code);
       return { rows: (res.data ?? []) as unknown as Row[], total: res.count ?? 0 };
     },
   });
 
+  const refresh = () => {
+    for (const queryKey of [qk.followUps(churchId), qk.people(churchId), ['person', churchId], ['dashboard', churchId]]) {
+      qc.invalidateQueries({ queryKey });
+    }
+  };
+
   const cancel = useMutation({
     mutationFn: (id: string) => setFollowUpStatus(churchId, id, 'cancelled'),
     onSuccess: () => {
       toast.success('Suivi annulé.');
-      qc.invalidateQueries({ queryKey: qk.followUps(churchId) });
-      qc.invalidateQueries({ queryKey: ['dashboard', churchId] });
     },
+    onSettled: refresh,
     onError: (e) => toast.error(e),
   });
 
@@ -97,7 +104,8 @@ export const FollowUps: React.FC = () => {
       <Toolbar>
         <Select
           label="Statut"
-          value={status}
+          value={effectiveStatus}
+          disabled={scope === 'overdue'}
           onChange={(e) => setStatus(e.target.value)}
           options={[{ value: '', label: 'Tous les statuts' }, ...Object.entries(TASK_STATUS).map(([value, v]) => ({ value, label: v.label }))]}
         />
@@ -179,10 +187,7 @@ export const FollowUps: React.FC = () => {
       <CompleteFollowUpModal
         followUp={completing}
         onClose={() => setCompleting(null)}
-        onDone={() => {
-          qc.invalidateQueries({ queryKey: qk.followUps(churchId) });
-          qc.invalidateQueries({ queryKey: ['dashboard', churchId] });
-        }}
+        onDone={refresh}
       />
     </>
   );

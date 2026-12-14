@@ -50,6 +50,7 @@ import {
   getAllowedChannels,
   getConsentState,
   getLatestConsent,
+  allowsPhone,
   canScheduleFollowUp,
   isActionAllowed,
   sanitizePhone,
@@ -106,8 +107,7 @@ function PersonDetailScreen() {
   const toast = useToast();
   const { user } = useAuth();
   const { activeChurch } = useChurch();
-  const { can } = usePermissions();
-  const isAdmin = can('people.view_all');
+  const { isAdmin, can } = usePermissions();
   const { isPhone } = useResponsive();
   const churchId = activeChurch?.id;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -120,10 +120,14 @@ function PersonDetailScreen() {
   });
   const person = personQuery.data;
   const consents = person?.consents ?? [];
-  const consentState = getConsentState(consents);
+  const isAnonymized = Boolean(person?.anonymized_at || person?.follow_up_status === 'to_delete');
+  const stopped = isAnonymized || person?.follow_up_status === 'stopped_by_person';
+  const consentState = stopped ? 'revoked' : getConsentState(consents);
   const latestConsent = getLatestConsent(consents);
-  const allowed = getAllowedChannels(consents);
-  const canSchedule = canScheduleFollowUp(consents, person?.follow_up_status);
+  const allowed = stopped ? [] : getAllowedChannels(consents);
+  const showPhone = allowsPhone(allowed);
+  const showEmail = allowed.includes('email');
+  const canSchedule = can('followups.create') && !stopped && canScheduleFollowUp(consents, person?.follow_up_status);
   const canEdit = Boolean(person && user && (isAdmin || person.recorded_by === user.id || person.assigned_to === user.id));
   const invalidate = peopleRelatedKeys(churchId);
 
@@ -227,8 +231,8 @@ function PersonDetailScreen() {
         generalArea: data.generalArea ?? '',
         notes: data.notes ?? '',
         // Coordonnées uniquement conservées sous consentement actif.
-        phone: consentState === 'active' ? data.phone ?? '' : '',
-        email: consentState === 'active' ? data.email ?? '' : '',
+        phone: showPhone ? data.phone ?? '' : '',
+        email: showEmail ? data.email ?? '' : '',
       });
     },
     successMessage: 'Fiche mise à jour',
@@ -243,9 +247,9 @@ function PersonDetailScreen() {
   });
 
   const anonymizeMutation = useAppMutation({
-    mutationFn: async () => anonymizePerson({ churchId: churchId!, personId: person!.id, consents }),
+    mutationFn: async () => anonymizePerson({ churchId: churchId!, personId: person!.id }),
     successMessage: 'Données anonymisées',
-    successDetail: 'La fiche est marquée « à supprimer » pour l’administrateur.',
+    successDetail: 'Les coordonnées et les notes ont été effacées.',
     invalidate,
   });
 
@@ -311,14 +315,17 @@ function PersonDetailScreen() {
   const followUps = person.follow_ups ?? [];
   const pending = followUps.filter((f) => f.status === 'pending');
   const history = followUps.filter((f) => f.status !== 'pending');
-  const isAnonymized = person.follow_up_status === 'to_delete';
+  const openConsent = () => {
+    consentForm.reset({ channels: allowed, confirmed: false as unknown as true });
+    setSheet('consent');
+  };
 
   const openEdit = () => {
     editForm.reset({
       firstName: person.first_name ?? '',
       lastName: person.last_name ?? '',
-      phone: person.phone ?? '',
-      email: person.email ?? '',
+      phone: showPhone ? person.phone ?? '' : '',
+      email: showEmail ? person.email ?? '' : '',
       generalArea: person.general_area ?? '',
       notes: person.notes ?? '',
     });
@@ -417,13 +424,12 @@ function PersonDetailScreen() {
                 <Badge key={c} label={CHANNEL_LABELS[c]} variant="success" />
               ))}
             </View>
-            {contactButtons.length === 0 ? (
-              allowed.includes('visit') ? (
-                <InfoRow icon={ic(Home)} text="Visite acceptée — à convenir via un suivi planifié." />
-              ) : (
-                <Text style={styles.consentMeta}>Aucun numéro enregistré pour les canaux téléphoniques.</Text>
-              )
-            ) : null}
+            {allowed.includes('visit') && <InfoRow icon={ic(Home)} text="Visite acceptée — à convenir via un suivi planifié." />}
+            {showPhone && !phone && <Text style={styles.consentMeta}>Numéro de téléphone manquant.</Text>}
+            {showEmail && !person.email && <Text style={styles.consentMeta}>Adresse e-mail manquante.</Text>}
+            {canEdit && (
+              <Button title="Modifier les canaux" variant="outline" size="sm" onPress={openConsent} style={styles.inlineBtn} />
+            )}
             {canEdit && (
               <Button
                 title="Retirer le consentement"
@@ -431,10 +437,15 @@ function PersonDetailScreen() {
                 size="sm"
                 icon={<ShieldOff size={18} color={colors.error} strokeWidth={iconStroke.regular} />}
                 textStyle={{ color: colors.error }}
-                onPress={() => setSheet('revoke')}
+                onPress={() => { revokeForm.reset(); setSheet('revoke'); }}
                 style={styles.inlineBtn}
               />
             )}
+          </SoftCard>
+        ) : isAnonymized ? (
+          <SoftCard tone="muted">
+            <Text style={styles.consentTitle}>Fiche anonymisée</Text>
+            <Text style={styles.consentMeta}>Les données identifiantes ont été effacées. Aucun contact ne peut être repris.</Text>
           </SoftCard>
         ) : consentState === 'revoked' ? (
           <SoftCard tone="error">
@@ -451,10 +462,10 @@ function PersonDetailScreen() {
             </Text>
             {canEdit && !isAnonymized && (
               <Button
-                title="La personne donne à nouveau son accord"
+                title="Nouvel accord"
                 variant="outline"
                 size="sm"
-                onPress={() => setSheet('consent')}
+                onPress={openConsent}
                 style={[styles.inlineBtn, { marginTop: spacing.md }]}
               />
             )}
@@ -474,7 +485,7 @@ function PersonDetailScreen() {
                 variant="primary"
                 size="sm"
                 icon={<ShieldCheck size={18} color={colors.textWhite} strokeWidth={iconStroke.regular} />}
-                onPress={() => setSheet('consent')}
+                onPress={openConsent}
                 style={[styles.inlineBtn, { marginTop: spacing.md }]}
               />
             )}
@@ -590,8 +601,8 @@ function PersonDetailScreen() {
                   <ChevronRight size={20} color={colors.textMuted} strokeWidth={iconStroke.regular} />
                 </PressableScale>
               ) : null}
-              {consentState === 'active' && person.phone ? <InfoLine icon={ic(Phone)} label="Téléphone" value={person.phone} /> : null}
-              {consentState === 'active' && person.email ? <InfoLine icon={ic(Mail)} label="E-mail" value={person.email} /> : null}
+              {showPhone && person.phone ? <InfoLine icon={ic(Phone)} label="Téléphone" value={person.phone} /> : null}
+              {showEmail && person.email ? <InfoLine icon={ic(Mail)} label="E-mail" value={person.email} /> : null}
               {person.notes ? <InfoLine icon={ic(StickyNote)} label="Notes factuelles" value={person.notes} /> : null}
               {!person.general_area && !person.notes && !person.campaign ? (
                 <Text style={[styles.muted, styles.emptyLine]}>Aucune information complémentaire.</Text>
@@ -603,16 +614,16 @@ function PersonDetailScreen() {
                 churchId={activeChurch.id}
                 personId={person.id}
                 personName={personDisplayName(person)}
-                linked={Boolean(person.linked_user_id)}
+                linked={Boolean(person.account_linked)}
                 consentActive={consentState === 'active'}
               />
             ) : null}
 
-            {canEdit && !isAnonymized && (
+            {(isAdmin || person.recorded_by === user?.id) && !isAnonymized && (
               <SoftCard style={{ marginTop: spacing.xl }}>
                 <Text style={styles.cardTitle}>Protection des données</Text>
                 <Text style={styles.muted}>
-                  À la demande de la personne, ses données identifiantes peuvent être effacées immédiatement. La fiche est alors anonymisée et signalée à l'administrateur.
+                  À la demande de la personne, ses données identifiantes peuvent être effacées immédiatement. Cette action est irréversible.
                 </Text>
                 <Button
                   title="Effacer les données personnelles"
@@ -659,7 +670,7 @@ function PersonDetailScreen() {
 
       {/* ---------------- FEUILLES ---------------- */}
       <FormSheet
-        visible={sheet === 'followup'}
+        visible={canSchedule && sheet === 'followup'}
         title="Planifier un suivi"
         subtitle={`Avec ${personDisplayName(person)} — uniquement par les canaux acceptés.`}
         onClose={() => setSheet(null)}
@@ -717,8 +728,10 @@ function PersonDetailScreen() {
 
       <FormSheet
         visible={sheet === 'consent'}
-        title="Consentement explicite"
-        subtitle="À recueillir directement auprès de la personne."
+        title={consentState === 'active' ? "Modifier les canaux" : "Consentement explicite"}
+        subtitle={consentState === 'active'
+          ? "Ce nouvel accord remplace le précédent. Les suivis devenus incompatibles seront annulés."
+          : "À recueillir directement auprès de la personne."}
         onClose={() => setSheet(null)}
         busy={giveConsentMutation.isPending}
         footer={
@@ -852,20 +865,24 @@ function PersonDetailScreen() {
         />
         {consentState === 'active' ? (
           <>
-            <Controller
-              control={editForm.control}
-              name="phone"
-              render={({ field: { value, onChange, onBlur } }) => (
-                <Input label="Téléphone" keyboardType="phone-pad" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={editForm.formState.errors.phone?.message} />
-              )}
-            />
-            <Controller
-              control={editForm.control}
-              name="email"
-              render={({ field: { value, onChange, onBlur } }) => (
-                <Input label="E-mail" keyboardType="email-address" autoCapitalize="none" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={editForm.formState.errors.email?.message} />
-              )}
-            />
+            {showPhone && (
+              <Controller
+                control={editForm.control}
+                name="phone"
+                render={({ field: { value, onChange, onBlur } }) => (
+                  <Input label="Téléphone" keyboardType="phone-pad" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={editForm.formState.errors.phone?.message} />
+                )}
+              />
+            )}
+            {showEmail && (
+              <Controller
+                control={editForm.control}
+                name="email"
+                render={({ field: { value, onChange, onBlur } }) => (
+                  <Input label="E-mail" keyboardType="email-address" autoCapitalize="none" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={editForm.formState.errors.email?.message} />
+                )}
+              />
+            )}
           </>
         ) : (
           <Text style={[styles.muted, { marginBottom: spacing.md }]}>Les coordonnées ne peuvent être conservées sans consentement actif.</Text>
@@ -946,9 +963,12 @@ const styles = StyleSheet.create({
 });
 
 export default function GuardedPersonDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { activeChurch } = useChurch();
+  const { user } = useAuth();
   return (
     <RequirePermission perm="people.view_own">
-      <PersonDetailScreen />
+      <PersonDetailScreen key={`${user?.id}:${activeChurch?.id}:${id}`} />
     </RequirePermission>
   );
 }

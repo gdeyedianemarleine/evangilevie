@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Download, Plus, Receipt, RotateCcw, Wallet, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { fetchChurchOptions, logSaasAudit, sqk } from '../../lib/saasData';
+import { logSaasAudit, sqk } from '../../lib/saasData';
 import { DataError, ilikeOr, PAGE_SIZE, rangeFor, unwrap } from '../../lib/postgrest';
 import { PAYMENT_METHODS, TX_STATUS, formatDateTime, formatMoney, formatNumber, labelOf } from '../../lib/format';
 import { exportCsv } from '../../lib/csv';
@@ -262,7 +262,8 @@ const schema = z.object({
 const ManualPaymentModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const toast = useToast();
   const qc = useQueryClient();
-  const churches = useQuery({ queryKey: sqk.churchOptions, queryFn: fetchChurchOptions });
+  const churches = useQuery({ queryKey: [...sqk.churchOptions, 'billing'], queryFn: async () =>
+    unwrap(await supabase.rpc('billing_church_options')) as { id: string; name: string }[] });
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { church_id: '', amount: 0, currency: 'XOF', payment_method: 'bank_transfer', customer_name: '', note: '' },

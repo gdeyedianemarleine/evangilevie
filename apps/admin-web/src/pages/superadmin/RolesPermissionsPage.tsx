@@ -14,14 +14,7 @@ import { useToast } from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
 import type { SaasSuperAdmin, SuperAdminRole } from '../../types';
 
-const PLATFORM_ROLES: Record<SuperAdminRole, string> = {
-  super_admin: 'Super-administrateur (accès complet)',
-  platform_admin: 'Administrateur plateforme',
-  platform_moderator: 'Modérateur de contenus',
-  billing_manager: 'Gestionnaire facturation',
-  support_agent: 'Agent support',
-  auditor: 'Auditeur (lecture)',
-};
+import { PLATFORM_ROLES } from '../../lib/platformAccess';
 
 export const RolesPermissionsPage: React.FC = () => {
   const toast = useToast();

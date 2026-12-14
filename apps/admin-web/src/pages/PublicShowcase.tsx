@@ -1,99 +1,67 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  BookOpen,
-  Calendar,
-  CheckCircle2,
-  Church,
-  Download,
-  FileCheck,
-  Heart,
-  HeartHandshake,
-  HelpCircle,
-  Laptop,
-  Mail,
-  MapPin,
-  Megaphone,
-  Phone,
-  Radio,
-  Search,
-  Server,
-  Shield,
-  ShieldCheck,
-  Sparkles,
-  Tv,
-  UserCheck,
-  Users,
-  Zap,
-} from 'lucide-react';
-import { Badge, Button, Card, PageHeader } from '../components/ui';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { ArrowRight, BookOpen, Calendar, Church, HeartHandshake, Mail, MapPin, Megaphone, Sparkles, Tv, UserCheck } from 'lucide-react';
+import { Badge, Button, Card } from '../components/ui';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import welcome from '../../../mobile/assets/images/brand-photos/welcome-hero.jpg';
+import './PublicShowcase.css';
 
-type NavTab = 'home' | 'features' | 'churches' | 'pricing' | 'directory' | 'demo' | 'faq' | 'status';
+const tabs = {
+  home: 'Accueil', features: 'Fonctionnalités', churches: 'Pour les Églises',
+  pricing: 'Tarifs', directory: 'Annuaire', demo: 'Démo', status: 'État',
+};
+type NavTab = keyof typeof tabs;
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const directorySchema = z.array(z.object({
+  id: z.string(), name: z.string(), city: z.string().nullable(), country: z.string().nullable(),
+}));
 
 export const PublicShowcase: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
-  const [demoSubmitted, setDemoSubmitted] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('page') ?? 'home';
+  const activeTab = Object.prototype.hasOwnProperty.call(tabs, tab) ? tab as NavTab : 'home';
+  const setActiveTab = (page: NavTab) => setParams({ page });
+  useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
   const [demoForm, setDemoForm] = useState({
     churchName: '',
     contactName: '',
     phone: '',
-    email: '',
     city: '',
     size: '50-200',
   });
 
   const [dirSearch, setDirSearch] = useState('');
 
-  const publicChurches = [
-    {
-      id: 'c1',
-      name: 'Église Protestante Évangélique de Cocody',
-      city: 'Abidjan',
-      country: 'Côte d’Ivoire',
-      address: 'Cocody Cité des Arts',
-      worship: 'Dimanche 09h00',
-      members: '350 fidèles',
+  const directory = useQuery({
+    queryKey: ['public-churches'],
+    enabled: isSupabaseConfigured && ['directory', 'status'].includes(activeTab),
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('list_public_churches');
+      if (error) throw error;
+      return directorySchema.parse(data);
     },
-    {
-      id: 'c2',
-      name: 'Centre Chrétien Béthel',
-      city: 'Yamoussoukro',
-      country: 'Côte d’Ivoire',
-      address: 'Quartier Millionnaire',
-      worship: 'Dimanche 08h30 & 10h30',
-      members: '500 fidèles',
-    },
-    {
-      id: 'c3',
-      name: 'Assemblée Chrétienne de la Grâce',
-      city: 'Douala',
-      country: 'Cameroun',
-      address: 'Akwa Nord',
-      worship: 'Dimanche 09h00',
-      members: '220 fidèles',
-    },
-    {
-      id: 'c4',
-      name: 'Église Évangélique de la Réconciliation',
-      city: 'Cotonou',
-      country: 'Bénin',
-      address: 'Haie Vive',
-      worship: 'Dimanche 09h30',
-      members: '180 fidèles',
-    },
-  ];
-
-  const filteredChurches = publicChurches.filter(
-    (c) =>
-      c.name.toLowerCase().includes(dirSearch.toLowerCase()) ||
-      c.city.toLowerCase().includes(dirSearch.toLowerCase()) ||
-      c.country.toLowerCase().includes(dirSearch.toLowerCase())
+  });
+  const filteredChurches = (directory.data ?? []).filter((c) =>
+    normalize([c.name, c.city, c.country].join(' ')).includes(normalize(dirSearch)),
   );
 
   const handleDemoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setDemoSubmitted(true);
+    const { churchName, contactName, phone, city, size } = demoForm;
+    if (!churchName.trim() || !contactName.trim() || !/^\+?\d{7,15}$/.test(phone.replace(/[ ().-]/g, ''))) {
+      setError('Renseignez les deux noms et un numéro valide de 7 à 15 chiffres.');
+      return;
+    }
+    setError('');
+    setDraft([
+      'Bonjour, je souhaite organiser une démonstration d’Évangile Connect.',
+      churchName.trim(), contactName.trim(), phone.trim(), city.trim(), size + ' personnes',
+    ].filter(Boolean).join('\n'));
   };
 
   return (
@@ -114,56 +82,17 @@ export const PublicShowcase: React.FC = () => {
           </div>
         </div>
 
-        <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-secondary">
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'home' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('home')}
-          >
-            Accueil
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'features' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('features')}
-          >
-            Fonctionnalités
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'churches' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('churches')}
-          >
-            Pour les Églises
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'pricing' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('pricing')}
-          >
-            Tarifs
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'directory' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('directory')}
-          >
-            Annuaire
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'demo' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('demo')}
-          >
-            Démo
-          </button>
-          <button
-            type="button"
-            className={`hover:text-primary ${activeTab === 'status' ? 'text-primary font-bold' : ''}`}
-            onClick={() => setActiveTab('status')}
-          >
-            État
-          </button>
+        <select className="input public-menu" aria-label="Pages du site" value={activeTab}
+          onChange={(event) => setActiveTab(event.target.value as NavTab)}>
+          {(Object.keys(tabs) as NavTab[]).map((key) => (
+            <option key={key} value={key}>{tabs[key]}</option>
+          ))}
+        </select>
+        <nav aria-label="Navigation du site public">
+          {(Object.keys(tabs) as NavTab[]).map((key) => (
+            <button key={key} type="button" aria-current={activeTab === key ? 'page' : undefined}
+              onClick={() => setActiveTab(key)}>{tabs[key]}</button>
+          ))}
         </nav>
 
         <div className="flex items-center gap-3">
@@ -185,30 +114,33 @@ export const PublicShowcase: React.FC = () => {
         {activeTab === 'home' && (
           <section className="space-y-12">
             {/* HÉROS */}
-            <div className="text-center space-y-4 max-w-3xl mx-auto py-8">
-              <Badge tone="gold">« Connectés par la foi, unis pour partager l’Évangile »</Badge>
-              <h1 className="text-4xl lg:text-5xl font-black text-midnight tracking-tight leading-tight">
-                La plateforme complète pour évangéliser, rassembler et accompagner chaque croyant
-              </h1>
-              <p className="text-lg text-secondary leading-relaxed">
-                Conçue pour les assemblées locales et missions de terrain en Afrique francophone. Respect strict du consentement, suivi pastoral éthique, Bible hors-ligne et diffusion des cultes.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('demo')}
-                  className="btn btn-primary btn-lg"
-                >
-                  Demander une présentation <ArrowRight size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('features')}
-                  className="btn btn-secondary btn-lg"
-                >
-                  Découvrir les modules
-                </button>
+            <div className="showcase-hero">
+              <div className="space-y-4">
+                <Badge tone="gold">Évangile Connect</Badge>
+                <h1 className="text-4xl lg:text-5xl font-black text-midnight tracking-tight leading-tight">
+                  Rassemblez votre église, accompagnez chaque personne
+                </h1>
+                <p className="text-lg text-secondary leading-relaxed">
+                  Organisez vos sorties, diffusez vos cultes et planifiez les suivis selon les canaux acceptés par chaque personne.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('demo')}
+                    className="btn btn-primary btn-lg"
+                  >
+                    Demander une présentation <ArrowRight size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('features')}
+                    className="btn btn-secondary btn-lg"
+                  >
+                    Découvrir les modules
+                  </button>
+                </div>
               </div>
+              <img src={welcome} alt="Des membres de la communauté devant leur église" />
             </div>
 
             {/* AVANTAGES CLÉS */}
@@ -296,6 +228,18 @@ export const PublicShowcase: React.FC = () => {
                 </p>
               </Card>
             </div>
+          </section>
+        )}
+
+        {activeTab === 'churches' && (
+          <section className="space-y-6">
+            <h2 className="text-center">Un espace pour votre assemblée</h2>
+            <div className="grid md:grid-cols-3">
+              <Card title="1. Créer votre espace"><p>Créez un compte responsable, puis renseignez le profil de votre église.</p></Card>
+              <Card title="2. Inviter les équipes"><p>Envoyez des invitations et attribuez les rôles selon les responsabilités de chacun.</p></Card>
+              <Card title="3. Organiser une sortie"><p>Planifiez votre première campagne et préparez les suivis avec l’accord des personnes rencontrées.</p></Card>
+            </div>
+            <div className="text-center"><Link to="/login" className="btn btn-primary">Accéder au portail</Link></div>
           </section>
         )}
 
@@ -388,6 +332,7 @@ export const PublicShowcase: React.FC = () => {
             <div className="max-w-md mx-auto">
               <input
                 type="text"
+                aria-label="Rechercher une église"
                 placeholder="Rechercher par ville, pays ou nom d’église…"
                 value={dirSearch}
                 onChange={(e) => setDirSearch(e.target.value)}
@@ -395,21 +340,20 @@ export const PublicShowcase: React.FC = () => {
               />
             </div>
 
+            <div className="text-center" role="status">
+              {!isSupabaseConfigured ? 'L’annuaire n’est pas configuré.' : directory.isFetching ? 'Chargement…' :
+                directory.isError ? <Button onClick={() => directory.refetch()}>Annuaire indisponible · Réessayer</Button> :
+                !directory.data?.length ? 'Aucune église publiée.' : !filteredChurches.length ? 'Aucune église ne correspond à votre recherche.' : null}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredChurches.map((c) => (
                 <Card key={c.id} className="p-5 flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-base text-midnight m-0">{c.name}</h3>
-                    <Badge tone="primary">{c.city}</Badge>
-                  </div>
+                  <h3>{c.name}</h3>
                   <div className="flex items-center gap-2 text-xs text-secondary">
                     <MapPin size={14} className="text-primary" />
-                    <span>{c.address}, {c.city} ({c.country})</span>
+                    <span>{[c.city, c.country].filter(Boolean).join(', ') || 'Localité non précisée'}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-secondary">
-                    <Calendar size={14} className="text-warning" />
-                    <span>Culte dominical : {c.worship}</span>
-                  </div>
+
                 </Card>
               ))}
             </div>
@@ -425,26 +369,26 @@ export const PublicShowcase: React.FC = () => {
               </p>
             </div>
 
-            {demoSubmitted ? (
-              <Card className="p-8 text-center space-y-3 bg-success-light border border-success">
-                <CheckCircle2 size={40} className="text-success mx-auto" />
-                <h3 className="font-bold text-xl text-success m-0">Demande enregistrée avec succès !</h3>
-                <p className="text-sm text-secondary m-0">
-                  Notre équipe prendra contact avec vous sous 24h pour organiser votre présentation personnalisée.
-                </p>
-                <Button variant="secondary" onClick={() => setDemoSubmitted(false)}>
-                  Faire une autre demande
-                </Button>
+            {draft ? (
+              <Card>
+                <h3>Votre demande est prête</h3>
+                <p>Envoyez ce message à contact@evangileconnect.org depuis votre messagerie. Aucun envoi automatique.</p>
+                <textarea readOnly aria-label="Demande de démonstration" className="input" rows={7} value={draft} />
+                <a className="btn btn-primary" href={`mailto:contact@evangileconnect.org?subject=Démonstration&body=${encodeURIComponent(draft)}`}>
+                  <Mail size={16} /> Ouvrir ma messagerie
+                </a>
+                <Button variant="secondary" onClick={() => setDraft('')}>Modifier</Button>
               </Card>
             ) : (
               <Card className="p-6">
                 <form onSubmit={handleDemoSubmit} className="space-y-4">
                   <div>
-                    <label className="label">Nom de votre assemblée ou mission *</label>
+                    <label className="label" htmlFor="demo-churchName">Nom de votre assemblée ou mission *</label>
                     <input
                       type="text"
                       className="input w-full"
                       placeholder="Ex. Église Évangélique de Cocody"
+                      id="demo-churchName"
                       value={demoForm.churchName}
                       onChange={(e) => setDemoForm({ ...demoForm, churchName: e.target.value })}
                       required
@@ -453,23 +397,25 @@ export const PublicShowcase: React.FC = () => {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="label">Nom du responsable / contact *</label>
+                      <label className="label" htmlFor="demo-contactName">Nom du responsable / contact *</label>
                       <input
                         type="text"
                         className="input w-full"
                         placeholder="Ex. Pasteur Kouamé"
-                        value={demoForm.contactName}
+                        id="demo-contactName"
+                      value={demoForm.contactName}
                         onChange={(e) => setDemoForm({ ...demoForm, contactName: e.target.value })}
                         required
                       />
                     </div>
                     <div>
-                      <label className="label">Téléphone / WhatsApp *</label>
+                      <label className="label" htmlFor="demo-phone">Téléphone / WhatsApp *</label>
                       <input
                         type="tel"
                         className="input w-full"
                         placeholder="+225 07..."
-                        value={demoForm.phone}
+                        id="demo-phone"
+                      value={demoForm.phone}
                         onChange={(e) => setDemoForm({ ...demoForm, phone: e.target.value })}
                         required
                       />
@@ -478,20 +424,22 @@ export const PublicShowcase: React.FC = () => {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="label">Ville / Pays</label>
+                      <label className="label" htmlFor="demo-city">Ville / Pays</label>
                       <input
                         type="text"
                         className="input w-full"
                         placeholder="Ex. Abidjan, Côte d'Ivoire"
-                        value={demoForm.city}
+                        id="demo-city"
+                      value={demoForm.city}
                         onChange={(e) => setDemoForm({ ...demoForm, city: e.target.value })}
                       />
                     </div>
                     <div>
-                      <label className="label">Taille approximative</label>
+                      <label className="label" htmlFor="demo-size">Taille approximative</label>
                       <select
                         className="input w-full"
-                        value={demoForm.size}
+                        id="demo-size"
+                      value={demoForm.size}
                         onChange={(e) => setDemoForm({ ...demoForm, size: e.target.value })}
                       >
                         <option value="1-50">Moins de 50 personnes</option>
@@ -502,8 +450,10 @@ export const PublicShowcase: React.FC = () => {
                     </div>
                   </div>
 
+                  <p className="text-secondary">Vous pourrez relire la demande avant de l’envoyer depuis votre messagerie.</p>
+                  {error && <p role="alert">{error}</p>}
                   <Button variant="primary" type="submit" className="w-full">
-                    Envoyer ma demande de démonstration
+                    Préparer ma demande
                   </Button>
                 </form>
               </Card>
@@ -513,46 +463,12 @@ export const PublicShowcase: React.FC = () => {
 
         {activeTab === 'status' && (
           <section className="max-w-2xl mx-auto space-y-6">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-bold text-midnight">État des Services & Disponibilité</h2>
-              <p className="text-secondary text-base">
-                Surveillance en temps réel de l’infrastructure cloud Évangile Connect.
-              </p>
-            </div>
-
-            <Card className="p-6 space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <div className="flex items-center gap-3">
-                  <Server size={20} className="text-primary" />
-                  <div>
-                    <strong className="text-sm block">Base de données & API Supabase</strong>
-                    <span className="text-xs text-secondary">Multi-tenant RLS sécurisé</span>
-                  </div>
-                </div>
-                <Badge tone="success">100% Opérationnel</Badge>
-              </div>
-
-              <div className="flex items-center justify-between border-b pb-3">
-                <div className="flex items-center gap-3">
-                  <Tv size={20} className="text-primary" />
-                  <div>
-                    <strong className="text-sm block">Streaming & Médias audio/vidéo</strong>
-                    <span className="text-xs text-secondary">Diffusion des cultes et archivage</span>
-                  </div>
-                </div>
-                <Badge tone="success">100% Opérationnel</Badge>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <ShieldCheck size={20} className="text-primary" />
-                  <div>
-                    <strong className="text-sm block">Notifications push & passerelle SMS</strong>
-                    <span className="text-xs text-secondary">Rappels de suivi et alertes cultes</span>
-                  </div>
-                </div>
-                <Badge tone="success">100% Opérationnel</Badge>
-              </div>
+            <h2>Disponibilité du service</h2>
+            <Card title="Annuaire public">
+              <p role="status">{!isSupabaseConfigured ? 'Service non configuré.' : directory.isFetching ? 'Vérification en cours…' :
+                directory.isError ? 'Service inaccessible.' : 'Service accessible.'}</p>
+              {isSupabaseConfigured && <Button onClick={() => directory.refetch()} loading={directory.isFetching}>Vérifier à nouveau</Button>}
+              <p className="text-secondary">La diffusion vidéo, les notifications et les SMS ne sont pas vérifiés ici.</p>
             </Card>
           </section>
         )}

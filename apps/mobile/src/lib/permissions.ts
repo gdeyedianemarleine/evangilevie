@@ -39,7 +39,7 @@ export const ROLE_BADGES: Record<ChurchRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<ChurchRole, string> = {
-  super_admin: 'Accès complet à la plateforme et à toutes les églises.',
+  super_admin: 'Administration complète de cette église. Les accès à la plateforme sont attribués séparément.',
   admin: "Administre l'église, ses membres, ses publications et sa configuration.",
   group_leader: 'Anime une équipe, publie pour son groupe et encadre le suivi.',
   member: 'Participe à la mission et accède aux enseignements de son église.',
@@ -228,6 +228,7 @@ export const NO_CHURCH_PERMISSIONS: ReadonlySet<Permission> = new Set(PERSONAL);
 export interface PermissionContext {
   /** Faux si l'utilisateur n'a aucune église active : droits personnels uniquement. */
   hasChurch?: boolean;
+  denied?: readonly string[];
 }
 
 /** Vrai si le rôle dispose de la permission (dans l'église active). */
@@ -237,7 +238,7 @@ export function can(
   context: PermissionContext = {},
 ): boolean {
   if (context.hasChurch === false) return NO_CHURCH_PERMISSIONS.has(permission);
-  return ROLE_PERMISSIONS[normalizeRole(role)].has(permission);
+  return ROLE_PERMISSIONS[normalizeRole(role)].has(permission) && !context.denied?.includes(permission);
 }
 
 /** Vrai si au moins une des permissions est accordée. */

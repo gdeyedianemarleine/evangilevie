@@ -4,7 +4,7 @@ import { shareText } from '../../../lib/share';
 import { inviteMemberSchema } from '../../../lib/schemas';
 import { getInvitations, revokeInvitation } from '../../../lib/churchAdmin';
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Switch } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import {
   Users,
@@ -41,10 +41,20 @@ import {
   inviteMember,
   removeMember,
   updateMemberRole,
+  updateMemberRights,
 } from '../../../lib/churchAdmin';
 import { normalizeSearch } from '../../../lib/geo';
-import { ChurchRole, ROLE_LABELS, getRoleLabel } from '../../../lib/permissions';
+import type { ChurchMember } from '../../../types/database.types';
+import { can, ChurchRole, ROLE_LABELS, getRoleLabel } from '../../../lib/permissions';
 import { colors, typography, spacing, borderRadius, fonts, iconStroke } from '../../../lib/theme';
+
+const CREATION_RIGHTS = [
+  ['people.create', 'Enregistrer une rencontre'],
+  ['followups.create', 'Planifier un suivi'],
+  ['campaigns.report', 'Déposer un compte rendu'],
+  ['campaigns.create', 'Créer une campagne'],
+  ['groups.create', 'Créer un groupe'],
+] as const;
 
 const ASSIGNABLE_ROLES: ChurchRole[] = ['member', 'group_leader', 'admin'];
 
@@ -75,6 +85,19 @@ function ChurchMembersContent() {
     queryKey: ['church-members', activeChurch?.id],
     queryFn: () => getChurchMembers(activeChurch!.id),
     enabled: Boolean(activeChurch?.id),
+  });
+
+  const [target, setTarget] = useState<ChurchMember | null>(null);
+  const [denied, setDenied] = useState<string[]>([]);
+  const rights = useAppMutation({
+    permission: 'members.manage_roles',
+    mutationFn: async () => {
+      if (!target || target.user_id === user?.id || target.church_id !== activeChurch?.id) throw new Error('Adhésion invalide.');
+      return updateMemberRights(target, denied);
+    },
+    successMessage: 'Droits individuels mis à jour',
+    invalidate: [['church-members', activeChurch?.id]],
+    onSuccess: () => setTarget(null),
   });
 
   const roleMutation = useAppMutation({
@@ -135,7 +158,7 @@ Valable 7 jours.`);
   });
 
   const pendingCount = members?.filter((m) => m.status === 'pending').length ?? 0;
-  const adminCount = members?.filter((m) => m.role === 'admin').length ?? 0;
+  const adminCount = members?.filter((m) => m.status === 'active' && ['admin','super_admin'].includes(m.role)).length ?? 0;
   const invitations = invitationsQuery.data ?? [];
 
   const filtered = useMemo(() => {
@@ -241,7 +264,7 @@ Valable 7 jours.`);
                       }
                       trailing={<RoleIcon size={20} color={role === 'admin' ? colors.goldDark : colors.textMuted} strokeWidth={iconStroke.regular} />}
                     />
-                    <View style={styles.memberActions}>
+                    {!isSelf && role !== 'super_admin' && <View style={styles.memberActions}>
                       {member.status === 'pending' && (
                         <Button
                           title="Approuver"
@@ -263,7 +286,11 @@ Valable 7 jours.`);
                         style={styles.actionBtn}
                         accessibilityLabel={`Changer le rôle de ${displayName}`}
                       />
-                      {!isSelf && (
+                      {member.status === 'active' && (
+                        <Button title="Droits" size="sm" variant="outline" style={styles.actionBtn}
+                          accessibilityLabel={`Gérer les droits de ${displayName}`}
+                          onPress={() => { setDenied(member.denied_permissions ?? []); setTarget(member); }} />
+                      )}
                         <Button
                           title="Retirer"
                           onPress={async () => {
@@ -283,8 +310,7 @@ Valable 7 jours.`);
                           style={styles.actionBtn}
                           accessibilityLabel={`Retirer ${displayName}`}
                         />
-                      )}
-                    </View>
+                    </View>}
                   </View>
                 );
               })
@@ -336,6 +362,40 @@ Valable 7 jours.`);
       </View>
 
       {/* SÉLECTEUR DE RÔLE */}
+      <FormSheet
+        visible={Boolean(target)}
+        title="Droits individuels"
+        subtitle={target?.profile?.full_name || target?.profile?.email || 'Membre'}
+        onClose={() => setTarget(null)}
+        busy={rights.isPending}
+        footer={target?.denied_permissions ? (
+          <Button title="Enregistrer" fullWidth loading={rights.isPending}
+            disabled={denied.length === target.denied_permissions.length && denied.every(id => target.denied_permissions?.includes(id))}
+            onPress={() => rights.submit()} />
+        ) : undefined}
+      >
+        {!target?.denied_permissions ? <Text style={styles.emptyLine}>La gestion des droits nécessite la mise à jour de la base de données.</Text> : (
+          <>
+            <Text style={styles.roleOptionDesc}>Désactivez une action pour la retirer dans cette église. Le rôle fixe les droits disponibles.</Text>
+            {CREATION_RIGHTS.map(([id, label]) => {
+              const eligible = can(target.role, id);
+              return (
+                <View key={id} style={styles.rightRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.roleOptionTitle}>{label}</Text>
+                    {!eligible && <Text style={styles.roleOptionDesc}>Hors du rôle</Text>}
+                  </View>
+                  <Switch accessibilityLabel={label} disabled={!eligible || rights.isPending}
+                    value={eligible && !denied.includes(id)}
+                    onValueChange={enabled => setDenied(enabled ? denied.filter(key => key !== id) : [...denied, id])} />
+                </View>
+              );
+            })}
+            <Button title="Rétablir les droits du rôle" variant="outline" disabled={!denied.length || rights.isPending} onPress={() => setDenied([])} />
+          </>
+        )}
+      </FormSheet>
+
       <FormSheet
         visible={Boolean(roleSheetFor)}
         title="Attribuer un rôle"
@@ -417,9 +477,11 @@ const ROLE_OPTION_DESCRIPTIONS: Record<ChurchRole, string> = {
 };
 
 export default function ChurchMembersScreen() {
+  const { activeChurch } = useChurch();
+  const { user } = useAuth();
   return (
     <RequirePermission perm="members.view">
-      <ChurchMembersContent />
+      <ChurchMembersContent key={`${user?.id}:${activeChurch?.id}`} />
     </RequirePermission>
   );
 }
@@ -433,8 +495,9 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.separator,
   },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingLeft: 56 + spacing.md },
-  actionBtn: { flexGrow: 1, flexBasis: 90 },
+  memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  actionBtn: { flexGrow: 1, flexBasis: 110 },
+  rightRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', minHeight: 62, paddingVertical: spacing.sm },
   inviteIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   roleOption: {
     flexDirection: 'row',

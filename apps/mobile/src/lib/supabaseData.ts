@@ -10,7 +10,7 @@
 
 import { db, throwIfError, QueryBuilder } from './postgrest';
 import { AppError } from './errors';
-import { canScheduleFollowUp, getLatestConsent, isConsentActive, isActionAllowed, ContactChannel } from './consent';
+import { allowsPhone, canScheduleFollowUp, isConsentActive, isActionAllowed, ContactChannel } from './consent';
 import { bucketByWeek } from './dates';
 import {
   Campaign,
@@ -81,7 +81,8 @@ export function displayName(profile?: Pick<Profile, 'full_name' | 'email'> | nul
   return profile?.full_name?.trim() || profile?.email || 'Membre';
 }
 
-export function personDisplayName(person?: Pick<EvangelizedPerson, 'first_name' | 'last_name'> | null): string {
+export function personDisplayName(person?: Pick<EvangelizedPerson, 'first_name' | 'last_name' | 'anonymized_at'> | null): string {
+  if (person?.anonymized_at) return 'Personne anonymisée';
   const name = [person?.first_name, person?.last_name].filter(Boolean).join(' ').trim();
   return name || 'Personne rencontrée';
 }
@@ -434,7 +435,8 @@ export async function getEvangelizedPeople(churchId: string | undefined, filters
   const viaView = await build('people_directory');
   if (!viaView.error) return viaView.data || [];
   if (!isMissingBackendFeature(viaView.error)) throwIfError(viaView);
-  return throwIfError(await build('evangelized_people')) || [];
+  const legacy = throwIfError(await build('evangelized_people')) || [];
+  return legacy.map(person => ({ ...person, phone: null, email: null }));
 }
 
 export async function registerPersonWithConsent(params: {
@@ -452,14 +454,15 @@ export async function registerPersonWithConsent(params: {
   channels: ContactChannel[];
 }): Promise<{ person: EvangelizedPerson; consentId: string | null }> {
   const churchId = requireChurch(params.churchId);
-  // Création atomique côté serveur (personne + consentement) si la RPC est disponible.
+  // Une seule transaction, même si la réponse ne parvient pas au client.
+  if (params.consentGiven && !params.channels.length) throw new AppError('Sélectionnez au moins un canal de contact.');
   const viaRpc = await db.rpc<{ person: EvangelizedPerson; consent_id: string | null }>('create_person_with_consent', {
     p_church_id: churchId,
     p_person: {
       first_name: clean(params.firstName),
       last_name: clean(params.lastName),
-      phone: params.consentGiven ? clean(params.phone) : null,
-      email: params.consentGiven ? clean(params.email) : null,
+      phone: params.consentGiven && allowsPhone(params.channels) ? clean(params.phone) : null,
+      email: params.consentGiven && params.channels.includes('email') ? clean(params.email) : null,
       general_area: clean(params.generalArea),
       notes: clean(params.notes),
       campaign_id: params.campaignId || null,
@@ -468,51 +471,12 @@ export async function registerPersonWithConsent(params: {
     },
     p_consent: params.consentGiven ? { given: true, channels: params.channels, collection_method: 'oral' } : null,
   });
-  if (!viaRpc.error && viaRpc.data?.person) {
-    return { person: viaRpc.data.person, consentId: viaRpc.data.consent_id ?? null };
+  if (viaRpc.error?.code === 'PGRST202') throw new AppError('Création indisponible. La base de données doit être mise à jour.');
+  const result = throwIfError(viaRpc);
+  if (!result?.person?.id || result.person.church_id !== churchId || (params.consentGiven && !result.consent_id)) {
+    throw new AppError('Création non confirmée. Vérifiez la liste des personnes avant de réessayer.');
   }
-  if (viaRpc.error && !isMissingBackendFeature(viaRpc.error)) throwIfError(viaRpc);
-
-  // Repli : insertions directes. Minimisation : sans accord, aucune coordonnée conservée.
-  const person = throwIfError(
-    await db
-      .from<EvangelizedPerson>('evangelized_people')
-      .insert({
-        church_id: churchId,
-        first_name: clean(params.firstName),
-        last_name: clean(params.lastName),
-        phone: params.consentGiven ? clean(params.phone) : null,
-        email: params.consentGiven ? clean(params.email) : null,
-        general_area: clean(params.generalArea),
-        notes: clean(params.notes),
-        campaign_id: params.campaignId || null,
-        group_id: params.groupId || null,
-        recorded_by: params.userId,
-        assigned_to: params.consentGiven ? params.userId : null,
-        follow_up_status: params.consentGiven ? 'accepted' : 'none',
-      })
-      .select()
-      .single(),
-  ) as EvangelizedPerson;
-
-  if (!params.consentGiven) return { person, consentId: null };
-
-  const consent = throwIfError(
-    await db
-      .from<ContactConsent>('contact_consents')
-      .insert({
-        church_id: churchId,
-        person_id: person.id,
-        consent_given: true,
-        channels_authorized: params.channels,
-        consented_at: new Date().toISOString(),
-        recorded_by: params.userId,
-      })
-      .select()
-      .single(),
-  ) as ContactConsent;
-
-  return { person, consentId: consent.id };
+  return { person: result.person, consentId: result.consent_id ?? null };
 }
 
 export interface PersonDetail extends EvangelizedPerson {
@@ -526,12 +490,12 @@ export interface PersonDetail extends EvangelizedPerson {
 export async function getPersonDetail(churchId: string, personId: string): Promise<PersonDetail | null> {
   const cid = requireChurch(churchId);
   const person = throwIfError(
-    await db.from<EvangelizedPerson>('evangelized_people').select('*').eq('church_id', cid).eq('id', personId).maybeSingle(),
+    await db.from<EvangelizedPerson>('people_directory').select('*').eq('church_id', cid).eq('id', personId).maybeSingle(),
   );
   if (!person) return null;
 
   const [consents, followUps, campaign] = await Promise.all([
-    db.from<ContactConsent[]>('contact_consents').select('*').eq('church_id', cid).eq('person_id', personId).order('created_at', { ascending: false }),
+    db.from<ContactConsent[]>('contact_consents').select('*').eq('church_id', cid).eq('person_id', personId).order('created_at', { ascending: false }).order('id', { ascending: false }),
     db.from<FollowUp[]>('follow_ups').select('*').eq('church_id', cid).eq('person_id', personId).order('scheduled_date', { ascending: false }),
     person.campaign_id
       ? db.from<Campaign>('campaigns').select('id,title').eq('church_id', cid).eq('id', person.campaign_id).maybeSingle()
@@ -565,7 +529,7 @@ export async function updatePerson(
   if (patch.assignedTo !== undefined) payload.assigned_to = patch.assignedTo;
   if (patch.followUpStatus !== undefined) payload.follow_up_status = patch.followUpStatus;
   const row = throwIfError(
-    await db.from<EvangelizedPerson>('evangelized_people').update(payload).eq('church_id', requireChurch(churchId)).eq('id', personId).select().single(),
+    await db.from<EvangelizedPerson>('evangelized_people').update(payload).eq('church_id', requireChurch(churchId)).eq('id', personId).is('anonymized_at', null).select().single(),
   );
   return row as EvangelizedPerson;
 }
@@ -579,8 +543,13 @@ export async function giveContactConsent(params: { churchId: string; personId: s
     p_channels: params.channels,
     p_collection_method: 'oral',
   });
-  if (!viaRpc.error && viaRpc.data) return viaRpc.data;
-  if (viaRpc.error && !isMissingBackendFeature(viaRpc.error)) throwIfError(viaRpc);
+  if (viaRpc.error?.code !== 'PGRST202') {
+    const grant = throwIfError(viaRpc);
+    if (!grant?.id || grant.church_id !== churchId || grant.person_id !== params.personId || !isConsentActive(grant)) {
+      throw new AppError('Accord non confirmé. Actualisez la fiche avant de réessayer.');
+    }
+    return grant;
+  }
   const consent = throwIfError(
     await db
       .from<ContactConsent>('contact_consents')
@@ -595,23 +564,24 @@ export async function giveContactConsent(params: { churchId: string; personId: s
       .select()
       .single(),
   ) as ContactConsent;
-  try {
-    await updatePerson(churchId, params.personId, { followUpStatus: 'accepted' });
-  } catch {}
   return consent;
 }
 
 /**
  * Retrait du consentement : horodaté, motif facultatif.
  * Le déclencheur SQL `trg_consent_revocation` annule les suivis en attente
- * et passe la fiche en « stopped_by_person ». Le client applique aussi ces
- * effets (au mieux) pour un retour immédiat dans l'interface.
+ * et passe la fiche en « stopped_by_person » dans la même transaction.
  */
 export async function revokeContactConsent(params: { churchId: string; personId: string; consentId: string; reason?: string }): Promise<void> {
   const churchId = requireChurch(params.churchId);
   const viaRpc = await db.rpc('revoke_person_consent', { p_person_id: params.personId, p_reason: clean(params.reason) });
-  if (!viaRpc.error) return;
-  if (!isMissingBackendFeature(viaRpc.error)) throwIfError(viaRpc);
+  if (viaRpc.error?.code !== 'PGRST202') {
+    const result = throwIfError(viaRpc);
+    if (result?.person_id !== params.personId || !['stopped_by_person', 'to_delete'].includes(result.follow_up_status)) {
+      throw new AppError('Retrait non confirmé. Actualisez la fiche avant de réessayer.');
+    }
+    return;
+  }
   throwIfError(
     await db
       .from('contact_consents')
@@ -622,50 +592,23 @@ export async function revokeContactConsent(params: { churchId: string; personId:
         channels_authorized: [],
       })
       .eq('church_id', churchId)
-      .eq('id', params.consentId),
-  );
-  await Promise.allSettled([
-    db
-      .from('follow_ups')
-      .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-      .eq('church_id', churchId)
       .eq('person_id', params.personId)
-      .eq('status', 'pending'),
-    db.from('evangelized_people').update({ follow_up_status: 'stopped_by_person' }).eq('church_id', churchId).eq('id', params.personId),
-  ]);
+      .eq('id', params.consentId)
+      .eq('consent_given', true)
+      .select('id')
+      .single(),
+  );
 }
 
-/**
- * Demande de suppression : anonymisation immédiate des données
- * identifiantes et marquage « to_delete » (la suppression définitive est
- * réalisée par un administrateur selon la politique de conservation).
- */
-export async function anonymizePerson(params: { churchId: string; personId: string; consents: ContactConsent[] }): Promise<void> {
-  const churchId = requireChurch(params.churchId);
-  const viaRpc = await db.rpc('anonymize_person', { p_person_id: params.personId });
-  if (!viaRpc.error) return;
-  if (!isMissingBackendFeature(viaRpc.error)) throwIfError(viaRpc);
-  const latest = getLatestConsent(params.consents);
-  if (latest && isConsentActive(latest)) {
-    await revokeContactConsent({ churchId, personId: params.personId, consentId: latest.id, reason: 'Demande de suppression des données' });
+// La transaction serveur efface aussi les notes des suivis et du journal.
+export async function anonymizePerson(params: { churchId: string; personId: string }): Promise<void> {
+  requireChurch(params.churchId);
+  const response = await db.rpc<{person_id: string; anonymized_at: string}>('anonymize_person', { p_person_id: params.personId });
+  if (response.error?.code === 'PGRST202') throw new AppError('Anonymisation indisponible. La base de données doit être mise à jour.');
+  const result = throwIfError(response);
+  if (result?.person_id !== params.personId || !result.anonymized_at) {
+    throw new AppError('Anonymisation non confirmée. Actualisez la fiche avant de réessayer.');
   }
-  throwIfError(
-    await db
-      .from('evangelized_people')
-      .update({
-        first_name: null,
-        last_name: null,
-        phone: null,
-        email: null,
-        notes: null,
-        general_area: null,
-        assigned_to: null,
-        follow_up_status: 'to_delete',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('church_id', churchId)
-      .eq('id', params.personId),
-  );
 }
 
 // ====================================================================
@@ -689,7 +632,7 @@ export async function getFollowUps(
   const personIds = Array.from(new Set(rows.map((f) => f.person_id)));
   const [peopleRes, profiles] = await Promise.all([
     personIds.length
-      ? db.from<EvangelizedPerson[]>('evangelized_people').select('*').eq('church_id', churchId).in('id', personIds)
+      ? db.from<EvangelizedPerson[]>('people_directory').select('*').eq('church_id', churchId).in('id', personIds)
       : Promise.resolve({ data: [] as EvangelizedPerson[], error: null }),
     getProfilesByIds(rows.map((f) => f.assigned_to)),
   ]);
@@ -715,7 +658,7 @@ export async function createFollowUp(params: {
     throw new AppError("Ce type d'action n'est pas couvert par les canaux de contact acceptés par la personne.");
   }
   const date = new Date(params.scheduledDate);
-  if (Number.isNaN(date.getTime())) throw new AppError('Date de suivi invalide.');
+  if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) throw new AppError('Choisissez une date et une heure futures.');
 
   const row = throwIfError(
     await db
@@ -732,9 +675,6 @@ export async function createFollowUp(params: {
       .select()
       .single(),
   ) as FollowUp;
-  try {
-    await updatePerson(churchId, params.personId, { followUpStatus: 'planned' });
-  } catch {}
   return row;
 }
 
@@ -746,18 +686,11 @@ export async function completeFollowUp(params: { churchId: string; followUp: Fol
       .from('follow_ups')
       .update({ status: 'completed', completed_at: new Date().toISOString(), result_notes: notes, updated_at: new Date().toISOString() })
       .eq('church_id', churchId)
-      .eq('id', params.followUp.id),
+      .eq('id', params.followUp.id)
+      .eq('status', 'pending')
+      .select('id')
+      .single(),
   );
-  // Statut de la fiche : réalisé si plus aucun suivi en attente.
-  try {
-    const pending = await db
-      .from('follow_ups')
-      .select('id', { count: 'exact', head: true })
-      .eq('church_id', churchId)
-      .eq('person_id', params.followUp.person_id)
-      .eq('status', 'pending');
-    await updatePerson(churchId, params.followUp.person_id, { followUpStatus: (pending.count ?? 0) > 0 ? 'planned' : 'done' });
-  } catch {}
 }
 
 export async function cancelFollowUp(churchId: string, followUpId: string): Promise<void> {
@@ -766,7 +699,10 @@ export async function cancelFollowUp(churchId: string, followUpId: string): Prom
       .from('follow_ups')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('church_id', requireChurch(churchId))
-      .eq('id', followUpId),
+      .eq('id', followUpId)
+      .eq('status', 'pending')
+      .select('id')
+      .single(),
   );
 }
 

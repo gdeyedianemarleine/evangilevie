@@ -48,3 +48,12 @@ apps/mobile/ios/
 
 # Journaux locaux
 *.log
+
+# Ressources embarquées Expo
+!apps/mobile/assets/images/**/*.jpg
+!apps/mobile/assets/icon.png
+!apps/mobile/assets/adaptive-icon.png
+
+# Paquets livrés via GitHub Releases
+/livraisons/
+*.idsig
