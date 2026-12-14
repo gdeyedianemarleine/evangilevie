@@ -1,0 +1,1374 @@
+{
+  "column": {
+    "profiles": {
+      "id": "uuid",
+      "email": "character varying(255)",
+      "full_name": "character varying(255)",
+      "phone": "character varying(50)",
+      "avatar_url": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "church_members": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "role": "character varying(50)",
+      "status": "character varying(50)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "churches": {
+      "id": "uuid",
+      "name": "character varying(255)",
+      "slug": "character varying(100)",
+      "logo_url": "text",
+      "city": "character varying(100)",
+      "country": "character varying(100)",
+      "contact_email": "character varying(255)",
+      "plan": "character varying(50)",
+      "is_active": "boolean",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "phone": "character varying(50)",
+      "description": "text",
+      "denomination": "character varying(150)",
+      "address": "character varying(255)",
+      "created_by": "uuid",
+      "timezone": "character varying(64)",
+      "language": "character varying(10)",
+      "data_retention_months": "integer",
+      "consent_policy": "text",
+      "settings": "jsonb"
+    },
+    "church_invitations": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "email": "character varying(255)",
+      "role": "character varying(50)",
+      "token": "character varying(128)",
+      "created_by": "uuid",
+      "expires_at": "timestamp with time zone",
+      "accepted_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone"
+    },
+    "campaigns": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "title": "character varying(255)",
+      "description": "text",
+      "activity_type": "character varying(100)",
+      "start_date": "timestamp with time zone",
+      "end_date": "timestamp with time zone",
+      "location": "character varying(255)",
+      "leader_id": "uuid",
+      "status": "character varying(50)",
+      "target_goals": "jsonb",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "resources_needed": "text",
+      "results": "jsonb",
+      "duplicated_from": "uuid"
+    },
+    "campaign_participants": {
+      "id": "uuid",
+      "campaign_id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "attended": "boolean",
+      "created_at": "timestamp with time zone",
+      "role": "character varying(50)"
+    },
+    "follow_ups": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "person_id": "uuid",
+      "assigned_to": "uuid",
+      "scheduled_date": "timestamp with time zone",
+      "action_type": "character varying(50)",
+      "status": "character varying(50)",
+      "result_notes": "text",
+      "completed_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "bible_favorites": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse": "integer",
+      "verse_text": "text",
+      "translation": "character varying(20)",
+      "personal_note": "text",
+      "created_at": "timestamp with time zone"
+    },
+    "campaign_reports": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "campaign_id": "uuid",
+      "group_id": "uuid",
+      "submitted_by": "uuid",
+      "report_date": "date",
+      "participants_count": "integer",
+      "encounters_count": "integer",
+      "summary": "text",
+      "challenges": "text",
+      "needs_for_next": "text",
+      "status": "character varying(50)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "resources_used": "text",
+      "improvement_proposals": "text",
+      "reviewed_by": "uuid",
+      "reviewed_at": "timestamp with time zone",
+      "review_comment": "text"
+    },
+    "audit_logs": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "action": "character varying(100)",
+      "entity_type": "character varying(100)",
+      "entity_id": "uuid",
+      "metadata": "jsonb",
+      "ip_address": "character varying(45)",
+      "created_at": "timestamp with time zone"
+    },
+    "media_categories": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "name": "text",
+      "slug": "text",
+      "icon": "text",
+      "description": "text",
+      "created_at": "timestamp with time zone"
+    },
+    "live_chat_messages": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "stream_id": "uuid",
+      "user_id": "uuid",
+      "user_name": "text",
+      "message": "text",
+      "is_moderated": "boolean",
+      "is_hidden": "boolean",
+      "created_at": "timestamp with time zone"
+    },
+    "user_media_progress": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "media_id": "uuid",
+      "position_seconds": "integer",
+      "completed": "boolean",
+      "last_played_at": "timestamp with time zone"
+    },
+    "user_media_favorites": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "media_id": "uuid",
+      "created_at": "timestamp with time zone"
+    },
+    "live_streams": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "title": "text",
+      "description": "text",
+      "stream_url": "text",
+      "preview_image_url": "text",
+      "scheduled_start": "timestamp with time zone",
+      "scheduled_end": "timestamp with time zone",
+      "status": "text",
+      "is_chat_enabled": "boolean",
+      "created_at": "timestamp with time zone",
+      "visibility": "character varying(20)",
+      "stream_key": "text",
+      "viewer_count": "integer"
+    },
+    "media_items": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "series_id": "uuid",
+      "category_id": "uuid",
+      "title": "text",
+      "description": "text",
+      "type": "text",
+      "media_url": "text",
+      "thumbnail_url": "text",
+      "duration_seconds": "integer",
+      "speaker_name": "text",
+      "is_download_allowed": "boolean",
+      "view_count": "integer",
+      "is_published": "boolean",
+      "created_at": "timestamp with time zone",
+      "visibility": "character varying(20)"
+    },
+    "media_series": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "category_id": "uuid",
+      "title": "text",
+      "description": "text",
+      "cover_url": "text",
+      "speaker_name": "text",
+      "episodes_count": "integer",
+      "is_published": "boolean",
+      "created_at": "timestamp with time zone",
+      "visibility": "character varying(20)"
+    },
+    "evangelized_people": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "first_name": "character varying(100)",
+      "last_name": "character varying(100)",
+      "phone": "character varying(50)",
+      "email": "character varying(255)",
+      "general_area": "character varying(255)",
+      "campaign_id": "uuid",
+      "group_id": "uuid",
+      "recorded_by": "uuid",
+      "assigned_to": "uuid",
+      "follow_up_status": "character varying(50)",
+      "notes": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "encountered_at": "timestamp with time zone",
+      "encounter_context": "text",
+      "next_action": "text",
+      "next_action_date": "timestamp with time zone",
+      "anonymized_at": "timestamp with time zone",
+      "linked_user_id": "uuid",
+      "linked_at": "timestamp with time zone"
+    },
+    "group_members": {
+      "id": "uuid",
+      "group_id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "role_in_group": "character varying(50)",
+      "joined_at": "timestamp with time zone",
+      "status": "character varying(20)",
+      "left_at": "timestamp with time zone",
+      "added_by": "uuid"
+    },
+    "saas_super_admins": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "email": "character varying(255)",
+      "full_name": "character varying(255)",
+      "role": "character varying(50)",
+      "is_active": "boolean",
+      "permissions": "jsonb",
+      "last_login_at": "timestamp with time zone",
+      "notes": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "saas_plans": {
+      "id": "uuid",
+      "code": "character varying(50)",
+      "name": "character varying(100)",
+      "tagline": "character varying(255)",
+      "description": "text",
+      "price_xof": "numeric(12,2)",
+      "price_eur": "numeric(10,2)",
+      "billing_interval": "character varying(20)",
+      "max_members": "integer",
+      "max_groups": "integer",
+      "max_storage_mb": "integer",
+      "max_live_stream_hours_per_month": "integer",
+      "features": "jsonb",
+      "is_active": "boolean",
+      "is_public": "boolean",
+      "is_popular": "boolean",
+      "sort_order": "integer",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "saas_subscriptions": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "plan_id": "uuid",
+      "status": "character varying(50)",
+      "billing_interval": "character varying(20)",
+      "current_period_start": "timestamp with time zone",
+      "current_period_end": "timestamp with time zone",
+      "trial_ends_at": "timestamp with time zone",
+      "cancel_at_period_end": "boolean",
+      "canceled_at": "timestamp with time zone",
+      "auto_renew": "boolean",
+      "custom_quotas": "jsonb",
+      "metadata": "jsonb",
+      "notes": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "saas_transactions": {
+      "id": "uuid",
+      "reference": "character varying(100)",
+      "subscription_id": "uuid",
+      "church_id": "uuid",
+      "amount": "numeric(12,2)",
+      "currency": "character varying(10)",
+      "payment_method": "character varying(50)",
+      "provider": "character varying(50)",
+      "provider_tx_id": "character varying(255)",
+      "status": "character varying(50)",
+      "customer_name": "character varying(255)",
+      "customer_phone": "character varying(50)",
+      "customer_email": "character varying(255)",
+      "error_message": "text",
+      "metadata": "jsonb",
+      "paid_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "saas_audit_logs": {
+      "id": "uuid",
+      "actor_id": "uuid",
+      "actor_email": "character varying(255)",
+      "action": "character varying(100)",
+      "target_type": "character varying(100)",
+      "target_id": "character varying(255)",
+      "details": "jsonb",
+      "ip_address": "character varying(45)",
+      "user_agent": "text",
+      "severity": "character varying(20)",
+      "created_at": "timestamp with time zone"
+    },
+    "saas_alerts": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "title": "character varying(255)",
+      "message": "text",
+      "type": "character varying(50)",
+      "severity": "character varying(20)",
+      "is_resolved": "boolean",
+      "resolved_at": "timestamp with time zone",
+      "resolved_by": "uuid",
+      "metadata": "jsonb",
+      "created_at": "timestamp with time zone"
+    },
+    "saas_tickets": {
+      "id": "uuid",
+      "ticket_number": "character varying(50)",
+      "church_id": "uuid",
+      "submitted_by": "uuid",
+      "assigned_to": "uuid",
+      "subject": "character varying(255)",
+      "description": "text",
+      "category": "character varying(50)",
+      "priority": "character varying(20)",
+      "status": "character varying(50)",
+      "internal_notes": "text",
+      "resolution_summary": "text",
+      "resolved_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "evangelism_groups": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "name": "character varying(255)",
+      "description": "text",
+      "leader_id": "uuid",
+      "target_area": "character varying(255)",
+      "is_active": "boolean",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "objectives": "text",
+      "schedule": "text",
+      "rules": "text",
+      "archived_at": "timestamp with time zone"
+    },
+    "saas_platform_metrics": {
+      "total_active_churches": "bigint",
+      "total_users": "bigint",
+      "active_subscriptions": "bigint",
+      "trial_subscriptions": "bigint",
+      "total_revenue_xof": "numeric",
+      "total_revenue_eur": "numeric",
+      "pending_alerts_count": "bigint",
+      "open_tickets_count": "bigint"
+    },
+    "contact_consents": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "person_id": "uuid",
+      "consent_given": "boolean",
+      "channels_authorized": "text[]",
+      "consented_at": "timestamp with time zone",
+      "revoked_at": "timestamp with time zone",
+      "revocation_reason": "text",
+      "recorded_by": "uuid",
+      "created_at": "timestamp with time zone",
+      "revoked_by": "uuid",
+      "collection_method": "character varying(30)"
+    },
+    "shared_verses": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse": "integer",
+      "verse_text": "text",
+      "theme": "character varying(100)",
+      "created_at": "timestamp with time zone",
+      "translation": "character varying(20)",
+      "verse_end": "integer",
+      "group_id": "uuid",
+      "message": "text"
+    },
+    "activity_categories": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "code": "character varying(100)",
+      "label": "character varying(150)",
+      "is_active": "boolean",
+      "sort_order": "integer",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "campaign_groups": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "campaign_id": "uuid",
+      "group_id": "uuid",
+      "created_at": "timestamp with time zone"
+    },
+    "report_reviews": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "report_id": "uuid",
+      "reviewer_id": "uuid",
+      "decision": "character varying(20)",
+      "comment": "text",
+      "created_at": "timestamp with time zone"
+    },
+    "bible_translations": {
+      "code": "character varying(20)",
+      "name": "character varying(150)",
+      "language": "character varying(10)",
+      "license": "character varying(100)",
+      "attribution": "text",
+      "is_public_domain": "boolean",
+      "redistribution_allowed": "boolean",
+      "source_url": "text",
+      "is_active": "boolean",
+      "created_at": "timestamp with time zone"
+    },
+    "bible_bookmarks": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "translation": "character varying(20)",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse": "integer",
+      "label": "character varying(150)",
+      "created_at": "timestamp with time zone"
+    },
+    "bible_notes": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "translation": "character varying(20)",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse": "integer",
+      "note": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "bible_reading_history": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "translation": "character varying(20)",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "read_at": "timestamp with time zone"
+    },
+    "verse_collections": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "owner_id": "uuid",
+      "title": "character varying(150)",
+      "description": "text",
+      "category": "character varying(50)",
+      "visibility": "character varying(20)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "verse_collection_items": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "collection_id": "uuid",
+      "translation": "character varying(20)",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse_start": "integer",
+      "verse_end": "integer",
+      "verse_text": "text",
+      "note": "text",
+      "position": "integer",
+      "created_at": "timestamp with time zone"
+    },
+    "notification_preferences": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "in_app_enabled": "boolean",
+      "push_enabled": "boolean",
+      "follow_up_reminders": "boolean",
+      "announcements": "boolean",
+      "campaign_updates": "boolean",
+      "group_updates": "boolean",
+      "quiet_hours_start": "time without time zone",
+      "quiet_hours_end": "time without time zone",
+      "timezone": "character varying(64)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "attendance_records": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "campaign_id": "uuid",
+      "user_id": "uuid",
+      "status": "character varying(20)",
+      "recorded_by": "uuid",
+      "recorded_at": "timestamp with time zone"
+    },
+    "people_directory": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "first_name": "character varying(100)",
+      "last_name": "character varying(100)",
+      "phone": "character varying",
+      "email": "character varying",
+      "general_area": "character varying(255)",
+      "campaign_id": "uuid",
+      "group_id": "uuid",
+      "recorded_by": "uuid",
+      "assigned_to": "uuid",
+      "follow_up_status": "character varying(50)",
+      "encountered_at": "timestamp with time zone",
+      "encounter_context": "text",
+      "next_action": "text",
+      "next_action_date": "timestamp with time zone",
+      "anonymized_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "consent_active": "boolean",
+      "channels_authorized": "text[]",
+      "next_follow_up_at": "timestamp with time zone",
+      "notes": "text"
+    },
+    "announcements": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "title": "character varying(200)",
+      "body": "text",
+      "audience": "character varying(20)",
+      "group_id": "uuid",
+      "campaign_id": "uuid",
+      "is_pinned": "boolean",
+      "created_by": "uuid",
+      "published_at": "timestamp with time zone",
+      "expires_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone",
+      "visibility": "character varying(20)",
+      "kind": "character varying(20)"
+    },
+    "follow_up_events": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "person_id": "uuid",
+      "follow_up_id": "uuid",
+      "event_type": "character varying(50)",
+      "notes": "text",
+      "actor_id": "uuid",
+      "created_at": "timestamp with time zone"
+    },
+    "notifications": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "type": "character varying(50)",
+      "title": "character varying(200)",
+      "body": "text",
+      "data": "jsonb",
+      "dedup_key": "character varying(255)",
+      "read_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone"
+    },
+    "church_person_messages": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "person_id": "uuid",
+      "sender_id": "uuid",
+      "direction": "character varying(10)",
+      "kind": "character varying(20)",
+      "title": "character varying(200)",
+      "body": "text",
+      "verse_reference": "character varying(100)",
+      "media_id": "uuid",
+      "read_at": "timestamp with time zone",
+      "created_at": "timestamp with time zone"
+    },
+    "spiritual_journal_entries": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "emotion": "character varying(30)",
+      "need": "text",
+      "title": "character varying(200)",
+      "content": "jsonb",
+      "note": "text",
+      "created_at": "timestamp with time zone"
+    },
+    "bible_course_progress": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "course_id": "character varying(60)",
+      "lesson_id": "character varying(60)",
+      "completed_at": "timestamp with time zone"
+    },
+    "user_verse_favorites": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "translation": "character varying(20)",
+      "book": "character varying(50)",
+      "chapter": "integer",
+      "verse": "integer",
+      "verse_text": "text",
+      "created_at": "timestamp with time zone"
+    },
+    "growth_courses": {
+      "id": "character varying(60)",
+      "church_id": "uuid",
+      "title": "character varying(200)",
+      "subtitle": "text",
+      "level": "character varying(50)",
+      "palette": "jsonb",
+      "sort_order": "integer",
+      "is_published": "boolean",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "growth_steps": {
+      "id": "character varying(60)",
+      "course_id": "character varying(60)",
+      "step_order": "integer",
+      "title": "character varying(200)",
+      "readings": "jsonb",
+      "teaching": "text",
+      "key_points": "jsonb",
+      "questions": "jsonb",
+      "memory_verse": "character varying(200)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "user_course_progress": {
+      "id": "uuid",
+      "user_id": "uuid",
+      "course_id": "character varying(60)",
+      "step_id": "character varying(60)",
+      "completed_at": "timestamp with time zone"
+    },
+    "pastoral_requests": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "requester_name": "character varying(150)",
+      "category": "character varying(50)",
+      "subject": "character varying(200)",
+      "details": "text",
+      "preferred_channel": "character varying(30)",
+      "confidentiality": "character varying(30)",
+      "consent_given": "boolean",
+      "status": "character varying(30)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "service_departments": {
+      "id": "character varying(60)",
+      "church_id": "uuid",
+      "title": "character varying(150)",
+      "description": "text",
+      "leader_name": "character varying(150)",
+      "needs_volunteers": "boolean",
+      "created_at": "timestamp with time zone"
+    },
+    "volunteer_signups": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "department_id": "character varying(60)",
+      "user_id": "uuid",
+      "role_preference": "character varying(100)",
+      "status": "character varying(20)",
+      "created_at": "timestamp with time zone"
+    },
+    "support_tickets": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "user_id": "uuid",
+      "reference": "character varying(30)",
+      "category": "character varying(50)",
+      "subject": "character varying(200)",
+      "description": "text",
+      "status": "character varying(20)",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    },
+    "church_resources": {
+      "id": "uuid",
+      "church_id": "uuid",
+      "title": "character varying(200)",
+      "category": "character varying(50)",
+      "description": "text",
+      "scripture_ref": "character varying(100)",
+      "file_url": "text",
+      "created_at": "timestamp with time zone",
+      "updated_at": "timestamp with time zone"
+    }
+  },
+  "function": {
+    "get_user_church_ids": {
+      "": "uuid"
+    },
+    "has_church_role": {
+      "uuid, text[]": "boolean"
+    },
+    "is_super_admin": {
+      "uuid": "boolean"
+    },
+    "is_church_admin": {
+      "uuid": "boolean"
+    },
+    "is_church_creator": {
+      "uuid": "boolean"
+    },
+    "accept_church_invitation": {
+      "text": "jsonb"
+    },
+    "set_updated_at": {
+      "": "trigger"
+    },
+    "is_client_role": {
+      "": "boolean"
+    },
+    "is_church_member": {
+      "uuid": "boolean"
+    },
+    "is_group_leader": {
+      "uuid": "boolean"
+    },
+    "is_group_member": {
+      "uuid": "boolean"
+    },
+    "is_campaign_leader": {
+      "uuid": "boolean"
+    },
+    "is_follow_up_assignee": {
+      "uuid": "boolean"
+    },
+    "can_access_person": {
+      "uuid": "boolean"
+    },
+    "has_active_consent": {
+      "uuid": "boolean"
+    },
+    "consent_allows_action": {
+      "uuid, text": "boolean"
+    },
+    "can_view_collection": {
+      "uuid": "boolean"
+    },
+    "can_edit_collection": {
+      "uuid": "boolean"
+    },
+    "log_audit_event": {
+      "uuid, text, text, uuid, jsonb": "void"
+    },
+    "notification_allowed": {
+      "uuid, uuid, text": "boolean"
+    },
+    "notify_user": {
+      "uuid, uuid, text, text, text, jsonb, text": "void"
+    },
+    "notify_campaign_change": {
+      "": "trigger"
+    },
+    "enforce_tenant_integrity": {
+      "": "trigger"
+    },
+    "guard_church_privileged_columns": {
+      "": "trigger"
+    },
+    "guard_church_member_changes": {
+      "": "trigger"
+    },
+    "enforce_plan_quota": {
+      "": "trigger"
+    },
+    "guard_consent_changes": {
+      "": "trigger"
+    },
+    "handle_consent_revocation": {
+      "": "trigger"
+    },
+    "guard_follow_up_consent": {
+      "": "trigger"
+    },
+    "guard_person_follow_up_status": {
+      "": "trigger"
+    },
+    "log_follow_up_history": {
+      "": "trigger"
+    },
+    "guard_report_workflow": {
+      "": "trigger"
+    },
+    "log_church_admin_action": {
+      "": "trigger"
+    },
+    "audit_sensitive_change": {
+      "": "trigger"
+    },
+    "notify_follow_up_assignment": {
+      "": "trigger"
+    },
+    "notify_group_member_added": {
+      "": "trigger"
+    },
+    "notify_announcement": {
+      "": "trigger"
+    },
+    "sync_attendance_to_participants": {
+      "": "trigger"
+    },
+    "handle_new_user": {
+      "": "trigger"
+    },
+    "sync_church_plan_from_subscription": {
+      "": "trigger"
+    },
+    "get_church_quota": {
+      "uuid, text": "integer"
+    },
+    "assert_church_member": {
+      "uuid": "void"
+    },
+    "get_dashboard_stats": {
+      "uuid, timestamp with time zone, timestamp with time zone": "jsonb"
+    },
+    "get_activity_timeseries": {
+      "uuid, text, timestamp with time zone, timestamp with time zone": "record"
+    },
+    "get_group_breakdown": {
+      "uuid": "record"
+    },
+    "get_campaign_stats": {
+      "uuid": "jsonb"
+    },
+    "guard_person_link": {
+      "": "trigger"
+    },
+    "get_campaigns_overview": {
+      "uuid, timestamp with time zone, timestamp with time zone": "record"
+    },
+    "duplicate_campaign": {
+      "uuid, timestamp with time zone": "uuid"
+    },
+    "review_campaign_report": {
+      "uuid, text, text": "jsonb"
+    },
+    "create_person_with_consent": {
+      "uuid, jsonb, jsonb": "jsonb"
+    },
+    "grant_person_consent": {
+      "uuid, text[], text": "jsonb"
+    },
+    "is_reachable_linked_person_of": {
+      "uuid": "boolean"
+    },
+    "person_belongs_to_church": {
+      "uuid, uuid": "boolean"
+    },
+    "revoke_person_consent": {
+      "uuid, text": "jsonb"
+    },
+    "anonymize_person": {
+      "uuid": "jsonb"
+    },
+    "get_follow_ups_todo": {
+      "uuid, text, timestamp with time zone": "record"
+    },
+    "mark_notifications_read": {
+      "uuid[], uuid": "integer"
+    },
+    "get_unread_notifications_count": {
+      "uuid": "integer"
+    },
+    "guard_person_message": {
+      "": "trigger"
+    },
+    "notify_person_message": {
+      "": "trigger"
+    },
+    "is_church_publicly_visible": {
+      "uuid": "boolean"
+    },
+    "is_linked_person": {
+      "uuid, uuid": "boolean"
+    },
+    "claim_my_evangelized_records": {
+      "": "integer"
+    },
+    "get_my_church_follow_ups": {
+      "": "record"
+    },
+    "revoke_my_consent": {
+      "uuid, text": "integer"
+    },
+    "unlink_my_church_follow_up": {
+      "uuid": "void"
+    },
+    "handle_user_verse_favorites_delete": {
+      "": "trigger"
+    },
+    "get_public_feed": {
+      "integer, timestamp with time zone, text, text": "record"
+    },
+    "sync_user_course_progress": {
+      "": "trigger"
+    },
+    "sync_from_bible_course_progress": {
+      "": "trigger"
+    },
+    "handle_user_verse_favorites_insert": {
+      "": "trigger"
+    }
+  },
+  "rls": {
+    "profiles": {
+      "": "true"
+    },
+    "church_members": {
+      "": "true"
+    },
+    "churches": {
+      "": "true"
+    },
+    "church_invitations": {
+      "": "true"
+    },
+    "campaigns": {
+      "": "true"
+    },
+    "campaign_participants": {
+      "": "true"
+    },
+    "follow_ups": {
+      "": "true"
+    },
+    "bible_favorites": {
+      "": "true"
+    },
+    "campaign_reports": {
+      "": "true"
+    },
+    "audit_logs": {
+      "": "true"
+    },
+    "media_categories": {
+      "": "true"
+    },
+    "live_chat_messages": {
+      "": "true"
+    },
+    "user_media_progress": {
+      "": "true"
+    },
+    "user_media_favorites": {
+      "": "true"
+    },
+    "live_streams": {
+      "": "true"
+    },
+    "media_items": {
+      "": "true"
+    },
+    "media_series": {
+      "": "true"
+    },
+    "evangelized_people": {
+      "": "true"
+    },
+    "group_members": {
+      "": "true"
+    },
+    "saas_super_admins": {
+      "": "true"
+    },
+    "saas_plans": {
+      "": "true"
+    },
+    "saas_subscriptions": {
+      "": "true"
+    },
+    "saas_transactions": {
+      "": "true"
+    },
+    "saas_audit_logs": {
+      "": "true"
+    },
+    "saas_alerts": {
+      "": "true"
+    },
+    "saas_tickets": {
+      "": "true"
+    },
+    "evangelism_groups": {
+      "": "true"
+    },
+    "contact_consents": {
+      "": "true"
+    },
+    "shared_verses": {
+      "": "true"
+    },
+    "activity_categories": {
+      "": "true"
+    },
+    "campaign_groups": {
+      "": "true"
+    },
+    "report_reviews": {
+      "": "true"
+    },
+    "bible_translations": {
+      "": "true"
+    },
+    "bible_bookmarks": {
+      "": "true"
+    },
+    "bible_notes": {
+      "": "true"
+    },
+    "bible_reading_history": {
+      "": "true"
+    },
+    "verse_collections": {
+      "": "true"
+    },
+    "verse_collection_items": {
+      "": "true"
+    },
+    "notification_preferences": {
+      "": "true"
+    },
+    "attendance_records": {
+      "": "true"
+    },
+    "announcements": {
+      "": "true"
+    },
+    "follow_up_events": {
+      "": "true"
+    },
+    "notifications": {
+      "": "true"
+    },
+    "church_person_messages": {
+      "": "true"
+    },
+    "spiritual_journal_entries": {
+      "": "true"
+    },
+    "bible_course_progress": {
+      "": "true"
+    },
+    "growth_courses": {
+      "": "true"
+    },
+    "growth_steps": {
+      "": "true"
+    },
+    "user_course_progress": {
+      "": "true"
+    },
+    "pastoral_requests": {
+      "": "true"
+    },
+    "service_departments": {
+      "": "true"
+    },
+    "volunteer_signups": {
+      "": "true"
+    },
+    "support_tickets": {
+      "": "true"
+    },
+    "church_resources": {
+      "": "true"
+    }
+  },
+  "policy": {
+    "churches": {
+      "Les membres peuvent voir leur propre église": "SELECT",
+      "Super-Admins SaaS peuvent voir et gérer toutes les églises": "ALL",
+      "Tout utilisateur authentifié peut créer une nouvelle église ": "INSERT",
+      "Seuls les administrateurs d'église peuvent modifier l'église": "UPDATE",
+      "Seuls les administrateurs d'église peuvent supprimer l'église": "DELETE",
+      "ec_churches_select_creator_or_applicant": "SELECT"
+    },
+    "church_members": {
+      "Les membres peuvent voir les membres de leur église": "SELECT",
+      "Seuls les administrateurs d'église peuvent retirer des membres": "DELETE",
+      "Super-Admins SaaS peuvent voir et gérer tous les membres d'ég": "ALL",
+      "Seuls les administrateurs d'église peuvent modifier les membre": "UPDATE",
+      "ec_church_members_insert": "INSERT",
+      "ec_church_members_select_own": "SELECT",
+      "ec_church_members_leave": "DELETE"
+    },
+    "evangelism_groups": {
+      "Les membres voient les groupes de leur église": "SELECT",
+      "Les admins et responsables peuvent créer des groupes dans leur": "INSERT",
+      "ec_groups_update": "UPDATE",
+      "ec_groups_delete": "DELETE"
+    },
+    "campaigns": {
+      "Les membres voient les campagnes de leur église": "SELECT",
+      "Les admins et responsables peuvent créer des campagnes": "INSERT",
+      "ec_campaigns_update": "UPDATE",
+      "ec_campaigns_delete": "DELETE"
+    },
+    "evangelized_people": {
+      "Les membres actifs peuvent enregistrer une personne rencontrée": "INSERT",
+      "ec_people_select": "SELECT",
+      "ec_people_update": "UPDATE",
+      "ec_people_delete": "DELETE"
+    },
+    "bible_favorites": {
+      "Les utilisateurs gèrent uniquement leurs favoris bibliques per": "ALL"
+    },
+    "campaign_reports": {
+      "Lecture des rapports de l'église": "SELECT",
+      "Création de rapport par les membres actifs": "INSERT",
+      "ec_reports_update": "UPDATE",
+      "ec_reports_delete": "DELETE"
+    },
+    "shared_verses": {
+      "Les membres voient les versets partagés de leur église": "SELECT",
+      "Les membres peuvent partager un verset dans leur église": "INSERT",
+      "ec_shared_verses_delete": "DELETE"
+    },
+    "audit_logs": {
+      "Seuls les administrateurs peuvent consulter les audit logs de l": "SELECT",
+      "ec_audit_logs_insert_own": "INSERT"
+    },
+    "media_categories": {
+      "media_categories_select": "SELECT",
+      "ec_media_categories_admin": "ALL",
+      "media_categories_admin": "ALL"
+    },
+    "saas_transactions": {
+      "Super-Admins ont accès complet aux transactions": "ALL",
+      "Les admins d'église peuvent voir leurs transactions": "SELECT",
+      "Les admins d'église peuvent initier des transactions": "INSERT"
+    },
+    "media_series": {
+      "media_series_select": "SELECT",
+      "ec_media_series_admin": "ALL",
+      "ec_media_series_public_select": "SELECT",
+      "media_series_admin": "ALL"
+    },
+    "media_items": {
+      "media_items_select": "SELECT",
+      "media_items_admin": "ALL",
+      "ec_media_items_public_select": "SELECT"
+    },
+    "live_streams": {
+      "live_streams_select": "SELECT",
+      "live_streams_admin": "ALL",
+      "ec_live_streams_public_select": "SELECT"
+    },
+    "live_chat_messages": {
+      "live_chat_select": "SELECT",
+      "live_chat_insert": "INSERT",
+      "live_chat_moderation": "UPDATE",
+      "live_chat_author_update": "UPDATE"
+    },
+    "saas_tickets": {
+      "Super-Admins SaaS ont accès complet aux tickets de support": "ALL",
+      "Les membres peuvent voir les tickets de leur église": "SELECT",
+      "Les membres peuvent créer un ticket pour leur église": "INSERT",
+      "ec_saas_tickets_update_author": "UPDATE"
+    },
+    "saas_super_admins": {
+      "Super-Admins actifs peuvent lire la liste des super admins": "SELECT",
+      "Super-Admins actifs peuvent gérer les super admins": "ALL"
+    },
+    "saas_plans": {
+      "Les plans actifs sont visibles publiquement": "SELECT",
+      "Seuls les Super-Admins peuvent créer ou modifier des plans": "ALL"
+    },
+    "saas_subscriptions": {
+      "Super-Admins ont accès complet aux abonnements": "ALL",
+      "Les admins d'église peuvent consulter leur propre abonnement": "SELECT"
+    },
+    "saas_audit_logs": {
+      "Seuls les Super-Admins peuvent lire les logs d'audit SaaS": "SELECT",
+      "ec_saas_audit_insert": "INSERT"
+    },
+    "saas_alerts": {
+      "Super-Admins SaaS ont accès complet aux alertes": "ALL",
+      "Les administrateurs d'église peuvent consulter leurs alertes": "SELECT",
+      "ec_saas_alerts_ack": "UPDATE"
+    },
+    "profiles": {
+      "Super-Admins SaaS peuvent voir tous les profils utilisateurs": "ALL",
+      "ec_profiles_select": "SELECT",
+      "ec_profiles_update_own": "UPDATE"
+    },
+    "church_invitations": {
+      "Les administrateurs gèrent les invitations de leur église": "ALL"
+    },
+    "activity_categories": {
+      "ec_activity_categories_insert": "INSERT",
+      "ec_activity_categories_select": "SELECT",
+      "ec_activity_categories_update": "UPDATE",
+      "ec_activity_categories_delete": "DELETE"
+    },
+    "group_members": {
+      "ec_group_members_select": "SELECT",
+      "ec_group_members_insert": "INSERT",
+      "ec_group_members_update": "UPDATE",
+      "ec_group_members_delete": "DELETE"
+    },
+    "campaign_participants": {
+      "ec_campaign_participants_select": "SELECT",
+      "ec_campaign_participants_insert": "INSERT",
+      "ec_campaign_participants_update": "UPDATE",
+      "ec_campaign_participants_delete": "DELETE"
+    },
+    "contact_consents": {
+      "ec_consents_select": "SELECT",
+      "ec_consents_insert": "INSERT",
+      "ec_consents_update": "UPDATE"
+    },
+    "follow_ups": {
+      "ec_follow_ups_select": "SELECT",
+      "ec_follow_ups_insert": "INSERT",
+      "ec_follow_ups_update": "UPDATE",
+      "ec_follow_ups_delete": "DELETE"
+    },
+    "verse_collections": {
+      "ec_verse_collections_insert": "INSERT",
+      "ec_verse_collections_select": "SELECT",
+      "ec_verse_collections_update": "UPDATE",
+      "ec_verse_collections_delete": "DELETE"
+    },
+    "user_media_progress": {
+      "user_media_progress_policy": "ALL"
+    },
+    "announcements": {
+      "ec_announcements_public_select": "SELECT",
+      "ec_announcements_select": "SELECT",
+      "ec_announcements_insert": "INSERT",
+      "ec_announcements_update": "UPDATE",
+      "ec_announcements_delete": "DELETE"
+    },
+    "user_media_favorites": {
+      "user_media_favorites_policy": "ALL"
+    },
+    "church_person_messages": {
+      "ec_person_messages_select": "SELECT",
+      "ec_person_messages_insert": "INSERT",
+      "ec_person_messages_mark_read": "UPDATE",
+      "ec_person_messages_delete": "DELETE"
+    },
+    "campaign_groups": {
+      "ec_campaign_groups_select": "SELECT",
+      "ec_campaign_groups_insert": "INSERT",
+      "ec_campaign_groups_delete": "DELETE"
+    },
+    "attendance_records": {
+      "ec_attendance_select": "SELECT",
+      "ec_attendance_insert": "INSERT",
+      "ec_attendance_update": "UPDATE",
+      "ec_attendance_delete": "DELETE",
+      "attendance_records_select": "SELECT"
+    },
+    "follow_up_events": {
+      "ec_follow_up_events_select": "SELECT",
+      "ec_follow_up_events_insert_note": "INSERT"
+    },
+    "report_reviews": {
+      "ec_report_reviews_select": "SELECT"
+    },
+    "bible_translations": {
+      "ec_bible_translations_select": "SELECT",
+      "ec_bible_translations_admin": "ALL"
+    },
+    "bible_bookmarks": {
+      "ec_bible_bookmarks_own": "ALL"
+    },
+    "bible_notes": {
+      "ec_bible_notes_own": "ALL"
+    },
+    "bible_reading_history": {
+      "ec_bible_reading_own": "ALL"
+    },
+    "verse_collection_items": {
+      "ec_verse_items_select": "SELECT",
+      "ec_verse_items_insert": "INSERT",
+      "ec_verse_items_update": "UPDATE",
+      "ec_verse_items_delete": "DELETE"
+    },
+    "notifications": {
+      "ec_notifications_select_own": "SELECT",
+      "ec_notifications_update_own": "UPDATE",
+      "ec_notifications_delete_own": "DELETE"
+    },
+    "notification_preferences": {
+      "ec_notification_prefs_own": "ALL"
+    },
+    "spiritual_journal_entries": {
+      "ec_journal_own": "ALL"
+    },
+    "bible_course_progress": {
+      "ec_course_progress_own": "ALL"
+    },
+    "growth_courses": {
+      "growth_courses_select": "SELECT",
+      "growth_courses_admin": "ALL"
+    },
+    "growth_steps": {
+      "growth_steps_select": "SELECT",
+      "growth_steps_admin": "ALL"
+    },
+    "user_course_progress": {
+      "user_course_progress_own": "ALL"
+    },
+    "service_departments": {
+      "service_departments_select": "SELECT"
+    },
+    "volunteer_signups": {
+      "volunteer_signups_insert": "INSERT",
+      "volunteer_signups_select": "SELECT"
+    },
+    "support_tickets": {
+      "support_tickets_select": "SELECT",
+      "support_tickets_insert": "INSERT"
+    },
+    "church_resources": {
+      "church_resources_select": "SELECT"
+    },
+    "pastoral_requests": {
+      "pastoral_requests_select": "SELECT",
+      "pastoral_requests_insert": "INSERT",
+      "pastoral_requests_update": "UPDATE"
+    }
+  }
+}

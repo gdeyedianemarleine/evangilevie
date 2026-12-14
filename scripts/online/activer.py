@@ -101,6 +101,8 @@ def main():
                 print('status='+status, file=output)
         return
     if not api('/database/query', "select to_regclass('supabase_migrations.schema_migrations') as history")[0]['history']:
+        from inspect_schema import inspect
+        inspect(api, ADMIN)
         raise SystemExit("Aucun historique Supabase CLI. Examiner le schéma existant avant tout déploiement.")
     actual = [r['version'] for r in api('/database/query',READ)]
     if len(actual)<16 or actual != (OLD+NEW)[:len(actual)]:
