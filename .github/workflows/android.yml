@@ -55,9 +55,13 @@ jobs:
             publish=true
           fi
           mkdir -p livraisons
-          if [[ "$tag" == v1.1.0 && -f "$manifest" ]]; then
-            # Le premier APK est signé hors ligne. Ne jamais exporter la clé dans Git.
-            ref=82798431dc06c132fb7a592f60a520db607057ea
+          if [[ -f "$manifest" ]]; then
+            # Paquet préparé avec la clé hors ligne, vérifié avant diffusion.
+            ref=$(cat ".github/releases/$tag.commit")
+            [[ "$ref" =~ ^[a-f0-9]{40}$ ]]
+            grep -Eq "^[a-f0-9]{64}  Evangile-Connect-[0-9]+[.][0-9]+[.][0-9]+[.]apk$" "$manifest"
+            test "$(wc -l < "$manifest")" = 1
+            test "$(cut -c67- "$manifest")" = "$apk"
             git fetch --no-tags --depth=1 https://github.com/gdeyedianemarleine/evangilevie.git "$ref"
             git show "$ref:$apk" > "livraisons/$apk"
             (cd livraisons && sha256sum -c "../$manifest")
