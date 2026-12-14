@@ -226,3 +226,13 @@ Quand les secrets Actions ne sont pas accessibles, la clé d’origine peut rest
 Pour une version destinée au public, `bash scripts/android/prepare-offline.sh --prepare` envoie uniquement le paquet signé sur la branche publique `android-packages`. Le script écrit le commit de cette branche et la somme SHA-256 dans deux fichiers sous `.github/releases/`. Ajoutez ces fichiers avec le code correspondant et, si nécessaire, les notes `vX.Y.Z.md` au commit envoyé sur main. La première apparition du manifeste sur main déclenche la publication. Incluez-le dans le dernier commit du push ou utilisez un tag explicite. Le workflow vérifie le paquet, sa signature, son identifiant et ses deux numéros de version avant de créer la version stable. Les publications suivantes seront proposées aux utilisateurs de l’APK 1.1.0 ou ultérieur à l’ouverture de l’application.
 
 Avec les secrets Actions configurés et sans manifeste du même numéro, le workflow compile et signe lui-même le paquet lors de la publication du tag. Les deux modes utilisent le même certificat.
+
+### Diagnostic et déploiement Supabase depuis GitHub
+
+Le workflow [Supabase en ligne](.github/workflows/supabase.yml) vérifie la passerelle quand son code change sur main. Une réponse 401 sans clé publique confirme uniquement que la passerelle répond. Pour contrôler les paramètres Auth, renseignez le secret Actions `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+Pour utiliser le déploiement manuel, ajoutez un jeton personnel Supabase comme secret Actions `SUPABASE_ACCESS_TOKEN` et configurez `OPENAI_API_KEY` directement dans les secrets Edge Functions du projet. Dans **Actions → Supabase en ligne → Run workflow**, choisissez **main** et **diagnostic**. Le contrôle de l’historique, de l’administrateur actif et de la présence du secret IA est en lecture seule.
+
+Après vérification de la cible et d’une sauvegarde récente, choisissez **deploiement**. Ce mode déploie community-review, vérifie sa protection JWT et applique les migrations manquantes du 14 décembre 2026 dans une seule transaction SQL. La publication de la fonction est indépendante de la transaction. Les 16 migrations historiques doivent déjà être enregistrées. En cas d’historique différent, comparez le schéma existant avant toute intervention. N’inscrivez pas de migrations fictives pour passer ce contrôle.
+
+La même commande fonctionne depuis la racine du dépôt dans un environnement configuré avec Python 3.10+ et Supabase CLI 3.6.0. Utilisez `python3 scripts/online/activer.py` pour le diagnostic et ajoutez `--appliquer` pour déployer. Un jeton configuré dans Codex reste distinct des secrets de GitHub Actions.

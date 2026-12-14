@@ -1,0 +1,67 @@
+name: Supabase en ligne
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/supabase.yml
+      - scripts/online/**
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Opération sur le projet Évangile Connect
+        type: choice
+        required: true
+        default: diagnostic
+        options:
+          - diagnostic
+          - deploiement
+permissions:
+  contents: read
+concurrency:
+  group: supabase-evangilevie
+  cancel-in-progress: false
+jobs:
+  connexion:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Tester les protections du déploiement
+        run: python3 -B -m unittest discover -s scripts/online
+      - name: Vérifier la passerelle du projet
+        id: check
+        env:
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: python3 -B scripts/online/activer.py --connexion
+      - name: Accès aux paramètres Auth confirmé
+        if: steps.check.outputs.status == 'auth'
+        run: echo "Auth accessible."
+      - name: Passerelle accessible, authentification non vérifiée
+        if: steps.check.outputs.status == 'gateway'
+        run: echo "::notice::Ajouter la clé publique pour contrôler les paramètres Auth."
+  projet:
+    needs: connexion
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Vérifier le projet et les prérequis en lecture seule
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 -B scripts/online/activer.py
+      - name: Installer la CLI Supabase
+        if: inputs.operation == 'deploiement'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund supabase@3.6.0
+          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Activer et contrôler les fonctions en ligne
+        if: inputs.operation == 'deploiement'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 -B scripts/online/activer.py --appliquer
