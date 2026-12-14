@@ -94,7 +94,7 @@ export default function SplashScreen() {
       <GradientFill stops={SPLASH_BACKGROUND_STOPS} direction="vertical" />
 
       {/* Église illuminée au crépuscule (bas de l'écran) */}
-      <View style={[styles.photoWrap, { height: photoHeight + 120 + insets.bottom }]} pointerEvents="none">
+      <View style={[styles.photoWrap, { height: photoHeight + 140 + insets.bottom }]} pointerEvents="none">
         <Image
           source={BRAND_IMAGES.splashChurchDusk}
           style={{ width, height: photoHeight }}
