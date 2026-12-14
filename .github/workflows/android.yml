@@ -1,0 +1,65 @@
+name: APK Android
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npm run ci
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Générer et contrôler le paquet
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          node scripts/configure-supabase.mjs
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then export RELEASE_TAG="$GITHUB_REF_NAME"; fi
+          if [[ -n "$STORE" && -n "$PASSWORD" ]]; then
+            umask 077
+            export KEYSTORE="$RUNNER_TEMP/sign.p12" KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/pass"
+            printf '%s' "$STORE" | base64 -d > "$KEYSTORE"
+            printf '%s' "$PASSWORD" > "$KEYSTORE_PASSWORD_FILE"
+          fi
+          unset STORE PASSWORD
+          bash scripts/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: livraisons/*.apk
+          if-no-files-found: error
+  release:
+    needs: apk
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="Evangile-Connect-${GITHUB_REF_NAME#v}.apk"
+          test -f "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
