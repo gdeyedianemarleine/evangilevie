@@ -8,58 +8,106 @@ permissions:
   contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      publish: ${{ steps.package.outputs.publish }}
+      tag: ${{ steps.package.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+          fetch-depth: 2
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - run: npm ci
       - run: npm run ci
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Générer et contrôler le paquet
+      - name: Préparer les outils Android
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Préparer la version signée
+        id: package
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          node scripts/configure-supabase.mjs
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then export RELEASE_TAG="$GITHUB_REF_NAME"; fi
-          if [[ -n "$STORE" && -n "$PASSWORD" ]]; then
+          set -euo pipefail
+          version=$(node -p 'require("./apps/mobile/app.json").expo.version')
+          code=$(node -p 'require("./apps/mobile/app.json").expo.android.versionCode')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          apk="Evangile-Connect-$version.apk"
+          tag="v$version"
+          manifest=".github/releases/$tag.sha256"
+          publish=false
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+            publish=true
+          fi
+          mkdir -p livraisons
+          if [[ "$tag" == v1.1.0 && -f "$manifest" ]]; then
+            # Le premier APK est signé hors ligne. Ne jamais exporter la clé dans Git.
+            ref=82798431dc06c132fb7a592f60a520db607057ea
+            git fetch --no-tags --depth=1 https://github.com/gdeyedianemarleine/evangilevie.git "$ref"
+            git show "$ref:$apk" > "livraisons/$apk"
+            (cd livraisons && sha256sum -c "../$manifest")
+            if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]] && git diff --name-only --diff-filter=A HEAD^ HEAD | grep -Fxq "$manifest"; then
+              publish=true
+            fi
+          else
+            if [[ -z "$STORE" || -z "$PASSWORD" || -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" || -z "$EXPO_PUBLIC_SUPABASE_URL" ]]; then
+              echo "::error::Configurez les secrets de signature et Supabase avec scripts/android/configure-github.sh."
+              exit 1
+            fi
             umask 077
             export KEYSTORE="$RUNNER_TEMP/sign.p12" KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/pass"
             printf '%s' "$STORE" | base64 -d > "$KEYSTORE"
             printf '%s' "$PASSWORD" > "$KEYSTORE_PASSWORD_FILE"
+            unset STORE PASSWORD
+            node scripts/configure-supabase.mjs
+            bash scripts/android/build.sh
           fi
-          unset STORE PASSWORD
-          bash scripts/android/build.sh
-      - uses: actions/upload-artifact@v4
+          apksigner verify --print-certs "livraisons/$apk" > "$RUNNER_TEMP/cert.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 8b5d40175e56cd8847f4532fffb7f05ee7324f2a7259cab705e942baf7c8cda2' "$RUNNER_TEMP/cert.txt"
+          aapt dump badging "livraisons/$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='app.evangileconnect.mobile' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/badging.txt"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ -f ".github/releases/$tag.md" ]]; then cp ".github/releases/$tag.md" livraisons/notes.md; fi
+      - uses: actions/upload-artifact@v6
         with:
           name: android
-          path: livraisons/*.apk
+          path: |
+            livraisons/*.apk
+            livraisons/notes.md
           if-no-files-found: error
   release:
     needs: apk
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
+    if: needs.apk.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: android
       - env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.apk.outputs.tag }}
         run: |
-          apk="Evangile-Connect-${GITHUB_REF_NAME#v}.apk"
-          test -f "$apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          set -euo pipefail
+          apk="Evangile-Connect-${TAG#v}.apk"
+          test -s "$apk"
+          notes=(--generate-notes)
+          if [[ -f notes.md ]]; then notes=(--notes-file notes.md); fi
+          gh release create "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Évangile Connect ${TAG#v}" "${notes[@]}"
