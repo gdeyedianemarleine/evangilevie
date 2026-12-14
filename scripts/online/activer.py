@@ -1,5 +1,5 @@
 """Déploiement ciblé de la version Android 1.1.0 avec Supabase CLI 3.6."""
-import argparse, json, os, shutil, subprocess
+import argparse, json, os, shutil, subprocess, re
 from pathlib import Path
 from urllib import request, error
 
@@ -35,16 +35,18 @@ IF (SELECT count(*) FROM public.quiz_bank) <> 1189
  THEN RAISE EXCEPTION 'Échec des contrôles de la version 1.1'; END IF;
 """
 
-def plan():
-    chunks = ["DO $activation$ BEGIN", "PERFORM pg_advisory_xact_lock(24121409);", GUARD]
+def plan(legacy=False):
+    history = 'evangile_deploy.versions' if legacy else HISTORY
+    guard = (HERE/'legacy.sql').read_text() if legacy else GUARD
+    chunks = ["DO $activation$ BEGIN", "PERFORM pg_advisory_xact_lock(24121409);", guard]
     for path in FILES:
         version, name = path.stem.split('_', 1)
         sql = path.read_text(encoding='utf-8')
         if not name.replace('_', '').isalnum() or '$activation$' in sql or '$migration$' in sql:
             raise ValueError(path.name)
-        chunks.append(f"IF NOT EXISTS (SELECT FROM {HISTORY} WHERE version='{version}') THEN")
+        chunks.append(f"IF NOT EXISTS (SELECT FROM {history} WHERE version='{version}') THEN")
         chunks.append("EXECUTE $migration$"+sql+"$migration$;")
-        chunks.append(f"INSERT INTO {HISTORY}(version,name) VALUES ('{version}','{name}'); END IF;")
+        chunks.append(f"INSERT INTO {history}(version,name) VALUES ('{version}','{name}'); END IF;")
     return '\n'.join(chunks + [VERIFY, "END $activation$;"])
 
 class NoRedirect(request.HTTPRedirectHandler):
@@ -61,7 +63,11 @@ def api(endpoint, sql=None, read_only=True):
         with request.build_opener(NoRedirect).open(req,timeout=100) as res:
             return json.loads(res.read() or '[]')
     except error.HTTPError as exc:
-        raise SystemExit(f"API Supabase {endpoint} HTTP {exc.code}. Vérifier le projet avant de relancer.") from None
+        # Ne jamais journaliser la réponse brute, qui peut contenir une requête ou des données.
+        raw = exc.read(8192).decode(errors='ignore')
+        reason = re.search(r'ERROR:\s+([A-Z0-9]{5}):\s+([a-zA-Z_ ."]{4,92})', raw)
+        detail = ' '.join(reason.groups()) if reason else ''
+        raise SystemExit(f"API Supabase {endpoint} HTTP {exc.code}. {detail}") from None
     except (OSError, ValueError):
         raise SystemExit("Réponse non confirmée. Vérifier la connexion et relancer en mode diagnostic.") from None
 
@@ -100,20 +106,29 @@ def main():
             with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
                 print('status='+status, file=output)
         return
-    if not api('/database/query', "select to_regclass('supabase_migrations.schema_migrations') as history")[0]['history']:
-        from inspect_schema import inspect
-        inspect(api, ADMIN)
-        raise SystemExit("Aucun historique Supabase CLI. Examiner le schéma existant avant tout déploiement.")
-    actual = [r['version'] for r in api('/database/query',READ)]
-    if len(actual)<16 or actual != (OLD+NEW)[:len(actual)]:
-        raise SystemExit('Historique distant incompatible. Aucun script historique ne sera exécuté.')
-    if not api('/database/query',ADMIN):
-        raise SystemExit('Aucun administrateur de plateforme actif.')
-    print('Projet',REF,'· migrations restantes',len(OLD+NEW)-len(actual))
+    legacy = not api('/database/query', "select to_regclass('supabase_migrations.schema_migrations') as history")[0]['history']
+    if legacy:
+        from inspect_schema import check_schema, LEDGER
+        actual = check_schema(api, ADMIN)
+        if actual and actual != NEW:
+            raise SystemExit('Historique de déploiement incompatible.')
+        read = f'select version from {LEDGER} order by version'
+        target = NEW
+    else:
+        actual = [r['version'] for r in api('/database/query', READ)]
+        if len(actual)<16 or actual != (OLD+NEW)[:len(actual)]:
+            raise SystemExit('Historique distant incompatible. Aucun script historique ne sera exécuté.')
+        if not api('/database/query',ADMIN):
+            raise SystemExit('Aucun administrateur de plateforme actif.')
+        read, target = READ, OLD+NEW
+    print(f'::notice::Schéma vérifié, {len(target)-len(actual)} migrations en attente.')
     if not any(row.get('name')=='OPENAI_API_KEY' for row in api('/secrets')):
-        raise SystemExit('Définir OPENAI_API_KEY dans les secrets des Edge Functions.')
+        if not legacy:
+            raise SystemExit('Définir OPENAI_API_KEY dans les secrets des Edge Functions.')
+        print('::warning::Clé IA absente. Les publications contrôlées resteront bloquées.')
     if not args.appliquer:
-        print('Diagnostic terminé. Aucune écriture.')
+        if actual == target:
+            api('/database/query', 'DO $$ BEGIN '+VERIFY+' END $$;')
         return
     cli = shutil.which('supabase')
     if not cli:
@@ -122,10 +137,10 @@ def main():
     fn = api('/functions/community-review')
     if fn.get('status')!='ACTIVE' or fn.get('verify_jwt') is not True:
         raise SystemExit('Fonction ou vérification JWT non confirmée. Migrations interrompues.')
-    api('/database/query',plan(),False)
-    if [r['version'] for r in api('/database/query',READ)]!=OLD+NEW:
+    api('/database/query',plan(legacy),False)
+    if [r['version'] for r in api('/database/query',read)]!=target:
         raise SystemExit('Vérifier l’historique après application.')
-    print('Versions et contrôles SQL validés. Vérifier les parcours avec deux comptes.')
+    print('::notice::Versions et contrôles SQL validés. Vérifier les parcours avec deux comptes.')
 if __name__=='__main__':
     try:
         main()
