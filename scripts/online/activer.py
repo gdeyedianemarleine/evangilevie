@@ -27,6 +27,8 @@ VERIFY = """
 IF (SELECT count(*) FROM public.quiz_bank) <> 1189
  OR to_regprocedure('public.quiz_play(text,text,integer,integer)') IS NULL
  OR to_regprocedure('public.media_page(text,bigint)') IS NULL
+ OR NOT has_function_privilege('authenticated','public.quiz_play(text,text,integer,integer)','execute')
+ OR NOT has_function_privilege('authenticated','public.media_page(text,bigint)','execute')
  OR NOT has_function_privilege('authenticated','public.prayer_wall(bigint,text)','execute')
  OR has_function_privilege('authenticated','public.publish_prayer(uuid,text,text)','execute')
  OR has_table_privilege('authenticated','public.community_media','insert')
@@ -129,6 +131,9 @@ def main():
     if not args.appliquer:
         if actual == target:
             api('/database/query', 'DO $$ BEGIN '+VERIFY+' END $$;')
+            if os.getenv('GITHUB_OUTPUT'):
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                    print('installed=yes', file=output)
         return
     cli = shutil.which('supabase')
     if not cli:

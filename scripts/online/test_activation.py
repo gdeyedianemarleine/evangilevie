@@ -20,7 +20,7 @@ class DeploymentTests(unittest.TestCase):
             if sql == runner.ADMIN:
                 return [{'admin':True}]
             return [{'history':runner.HISTORY}]
-        with patch.object(runner, 'api', fake), patch.object(runner.shutil, 'which', return_value='supabase'), \
+        with patch('builtins.print'), patch.dict('os.environ', {'GITHUB_OUTPUT': ''}), patch.object(runner, 'api', fake), patch.object(runner.shutil, 'which', return_value='supabase'), \
                 patch.object(runner.subprocess, 'run') as command, \
                 patch('sys.argv', ['activer'] + (['--appliquer'] if apply else [])):
             self.command = command
@@ -55,3 +55,8 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.writes,[runner.plan()])
         self.assertNotIn('INSERT INTO auth.users', self.writes[0])
         self.assertEqual(self.writes[0].count('EXECUTE $migration$'),9)
+
+    def test_installed_read_only(self):
+        self.simulate(runner.OLD + runner.NEW)
+        self.assertFalse(self.writes)
+        self.command.assert_not_called()

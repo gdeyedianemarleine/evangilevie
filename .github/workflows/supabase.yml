@@ -51,6 +51,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Vérifier le projet et les prérequis en lecture seule
+        id: diagnostic
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: python3 -B scripts/online/activer.py
@@ -64,3 +65,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: python3 -B scripts/online/activer.py --appliquer
+      - name: Vérifier les accès de l’application
+        if: inputs.operation == 'deploiement' || steps.diagnostic.outputs.installed == 'yes'
+        env:
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: python3 -B scripts/online/smoke.py
