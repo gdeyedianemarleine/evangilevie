@@ -125,4 +125,10 @@ def main():
         raise SystemExit('Vérifier l’historique après application.')
     print('Versions et contrôles SQL validés. Vérifier les parcours avec deux comptes.')
 if __name__=='__main__':
-    main()
+    try:
+        main()
+    except SystemExit as exc:
+        # Seuls les messages contrôlés localement sont envoyés aux annotations.
+        if os.environ.get('GITHUB_ACTIONS') == 'true' and isinstance(exc.code, str):
+            print('::error title=Diagnostic Supabase::' + exc.code)
+        raise
