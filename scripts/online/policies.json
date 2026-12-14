@@ -1,0 +1,1038 @@
+[
+  {
+    "tbl": "campaign_reports",
+    "label": "Création de rapport par les membres actifs",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "023b9e4c56387fdce0020b3027691f60"
+  },
+  {
+    "tbl": "saas_tickets",
+    "label": "Les membres peuvent créer un ticket pour leur église",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "023b9e4c56387fdce0020b3027691f60"
+  },
+  {
+    "tbl": "church_person_messages",
+    "label": "ec_person_messages_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "026284727ecdffff7748f878cfa077ce"
+  },
+  {
+    "tbl": "pastoral_requests",
+    "label": "pastoral_requests_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "074db081c65577af5718e37695ceb50d"
+  },
+  {
+    "tbl": "campaign_reports",
+    "label": "ec_reports_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "0874e644b763b2abf6005820cafd1b96"
+  },
+  {
+    "tbl": "evangelized_people",
+    "label": "Les membres actifs peuvent enregistrer une personne rencontrée",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "0b1e522f232d7426baaf498ff5984d72"
+  },
+  {
+    "tbl": "verse_collections",
+    "label": "ec_verse_collections_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "0b6cb8aabc79cd6a30ac79488f28c89d"
+  },
+  {
+    "tbl": "follow_ups",
+    "label": "ec_follow_ups_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "12dfb3bf6471c1f6c3e7290417711bfd"
+  },
+  {
+    "tbl": "saas_super_admins",
+    "label": "Super-Admins actifs peuvent lire la liste des super admins",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "15a486e4d11b6a2f2bc8b75cd27391bf"
+  },
+  {
+    "tbl": "saas_audit_logs",
+    "label": "Seuls les Super-Admins peuvent lire les logs d'audit SaaS",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "15a486e4d11b6a2f2bc8b75cd27391bf"
+  },
+  {
+    "tbl": "group_members",
+    "label": "ec_group_members_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "1814847d1ee98dad6dff3596a97b5d1b"
+  },
+  {
+    "tbl": "live_streams",
+    "label": "ec_live_streams_public_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "1b65872f31f441d92198401b0c32f819"
+  },
+  {
+    "tbl": "churches",
+    "label": "Seuls les administrateurs d'église peuvent supprimer l'église",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "1c1626a0e309ec608fb748d78c041d11"
+  },
+  {
+    "tbl": "churches",
+    "label": "ec_churches_select_creator_or_applicant",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "20c428d95ec92d31e9d4c5c27d950417"
+  },
+  {
+    "tbl": "announcements",
+    "label": "ec_announcements_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "20dc3f357a5d31eb1bd0144748fd4f3c"
+  },
+  {
+    "tbl": "evangelized_people",
+    "label": "ec_people_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "273b64a85e56b3f977f77f0173e106c6"
+  },
+  {
+    "tbl": "verse_collections",
+    "label": "ec_verse_collections_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "28fbaf798d9281d3fd87cda6acd40f34"
+  },
+  {
+    "tbl": "contact_consents",
+    "label": "ec_consents_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "2b3172cad9c033ba2d140ba25ced3596"
+  },
+  {
+    "tbl": "support_tickets",
+    "label": "support_tickets_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "3523cc77e4da792146102ec9a0066e11"
+  },
+  {
+    "tbl": "live_chat_messages",
+    "label": "live_chat_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "3a914e2ee025c5f51ade636503838802"
+  },
+  {
+    "tbl": "church_members",
+    "label": "ec_church_members_select_own",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "3bcc304583e75c08a9dff918db9d3ca6"
+  },
+  {
+    "tbl": "notifications",
+    "label": "ec_notifications_select_own",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "3bcc304583e75c08a9dff918db9d3ca6"
+  },
+  {
+    "tbl": "verse_collection_items",
+    "label": "ec_verse_items_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "3e8be0a29fe87dbe9f95f1f0ba9b5bdb"
+  },
+  {
+    "tbl": "churches",
+    "label": "Tout utilisateur authentifié peut créer une nouvelle église ",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "4091e39c23f796910a613727c2e3c71f"
+  },
+  {
+    "tbl": "bible_favorites",
+    "label": "Les utilisateurs gèrent uniquement leurs favoris bibliques per",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "42f69e3d0738e689674c68dae7bab6c3"
+  },
+  {
+    "tbl": "bible_bookmarks",
+    "label": "ec_bible_bookmarks_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "42f69e3d0738e689674c68dae7bab6c3"
+  },
+  {
+    "tbl": "bible_notes",
+    "label": "ec_bible_notes_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "42f69e3d0738e689674c68dae7bab6c3"
+  },
+  {
+    "tbl": "bible_reading_history",
+    "label": "ec_bible_reading_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "42f69e3d0738e689674c68dae7bab6c3"
+  },
+  {
+    "tbl": "attendance_records",
+    "label": "attendance_records_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "43a0553c7331fd76b0e8cec64f346911"
+  },
+  {
+    "tbl": "service_departments",
+    "label": "service_departments_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "43a0553c7331fd76b0e8cec64f346911"
+  },
+  {
+    "tbl": "church_resources",
+    "label": "church_resources_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "43a0553c7331fd76b0e8cec64f346911"
+  },
+  {
+    "tbl": "spiritual_journal_entries",
+    "label": "ec_journal_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "4675832f5bafff62c2e404ce7e0480b3"
+  },
+  {
+    "tbl": "bible_course_progress",
+    "label": "ec_course_progress_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "4675832f5bafff62c2e404ce7e0480b3"
+  },
+  {
+    "tbl": "user_course_progress",
+    "label": "user_course_progress_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "4675832f5bafff62c2e404ce7e0480b3"
+  },
+  {
+    "tbl": "contact_consents",
+    "label": "ec_consents_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "49c1f1e815566b265cc268fc9447c082"
+  },
+  {
+    "tbl": "follow_up_events",
+    "label": "ec_follow_up_events_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "49c1f1e815566b265cc268fc9447c082"
+  },
+  {
+    "tbl": "evangelism_groups",
+    "label": "ec_groups_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "4b407aafb726910409cd82b395064f60"
+  },
+  {
+    "tbl": "church_members",
+    "label": "Seuls les administrateurs d'église peuvent modifier les membre",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "4e341a8566ed50319e44eaa7a5203253"
+  },
+  {
+    "tbl": "live_chat_messages",
+    "label": "live_chat_moderation",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "4e341a8566ed50319e44eaa7a5203253"
+  },
+  {
+    "tbl": "activity_categories",
+    "label": "ec_activity_categories_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "4e341a8566ed50319e44eaa7a5203253"
+  },
+  {
+    "tbl": "support_tickets",
+    "label": "support_tickets_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "4eaed517d98408432a5068a6fef4c609"
+  },
+  {
+    "tbl": "saas_audit_logs",
+    "label": "ec_saas_audit_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "53ebae3af8cfb4b70a3dbf2a6f9919b8"
+  },
+  {
+    "tbl": "campaign_participants",
+    "label": "ec_campaign_participants_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "55ddfebd73a58058e10e09f1abd34081"
+  },
+  {
+    "tbl": "notification_preferences",
+    "label": "ec_notification_prefs_own",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "569618123f99cb31b68ae7c29a77e976"
+  },
+  {
+    "tbl": "saas_tickets",
+    "label": "ec_saas_tickets_update_author",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "5f7cbe94b9f0a19531c9e5b3415effb0"
+  },
+  {
+    "tbl": "follow_up_events",
+    "label": "ec_follow_up_events_insert_note",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "5f988f9ba90ee4636159acdec79a58e4"
+  },
+  {
+    "tbl": "contact_consents",
+    "label": "ec_consents_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "6005d1bb5917ab6a3d2bb89ac08212ec"
+  },
+  {
+    "tbl": "media_series",
+    "label": "media_series_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "60cef15675f3d4777d4162a02e65fbbf"
+  },
+  {
+    "tbl": "media_items",
+    "label": "media_items_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "60cef15675f3d4777d4162a02e65fbbf"
+  },
+  {
+    "tbl": "live_streams",
+    "label": "live_streams_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "60cef15675f3d4777d4162a02e65fbbf"
+  },
+  {
+    "tbl": "media_categories",
+    "label": "ec_media_categories_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "653e3a93c0b53b22799d68d4550a33fa"
+  },
+  {
+    "tbl": "saas_transactions",
+    "label": "Super-Admins ont accès complet aux transactions",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "saas_tickets",
+    "label": "Super-Admins SaaS ont accès complet aux tickets de support",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "saas_super_admins",
+    "label": "Super-Admins actifs peuvent gérer les super admins",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "saas_plans",
+    "label": "Seuls les Super-Admins peuvent créer ou modifier des plans",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "saas_subscriptions",
+    "label": "Super-Admins ont accès complet aux abonnements",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "saas_alerts",
+    "label": "Super-Admins SaaS ont accès complet aux alertes",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "churches",
+    "label": "Super-Admins SaaS peuvent voir et gérer toutes les églises",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "church_members",
+    "label": "Super-Admins SaaS peuvent voir et gérer tous les membres d'ég",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "profiles",
+    "label": "Super-Admins SaaS peuvent voir tous les profils utilisateurs",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "bible_translations",
+    "label": "ec_bible_translations_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "67d0a49d0cac24f393428514285f8c50"
+  },
+  {
+    "tbl": "group_members",
+    "label": "ec_group_members_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "6fe926e710feb3ab5491e0ae9b08d0cf"
+  },
+  {
+    "tbl": "follow_ups",
+    "label": "ec_follow_ups_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "70ff6feaa45d11bfe44d93f9a9f3a41e"
+  },
+  {
+    "tbl": "evangelized_people",
+    "label": "ec_people_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "740cebc2f0ae5717a9888f87b83cad33"
+  },
+  {
+    "tbl": "pastoral_requests",
+    "label": "pastoral_requests_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "74157aaf6e0e3ca779990b255fbfa46b"
+  },
+  {
+    "tbl": "profiles",
+    "label": "ec_profiles_update_own",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "74b49d379df3c56f1f96e3c2439042f2"
+  },
+  {
+    "tbl": "pastoral_requests",
+    "label": "pastoral_requests_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "750fde8a4946fea60a9535482dc512c1"
+  },
+  {
+    "tbl": "church_members",
+    "label": "ec_church_members_leave",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "76f2359ac5b42f109ae86fa476a0e08b"
+  },
+  {
+    "tbl": "live_chat_messages",
+    "label": "live_chat_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "7734894958d021ded773ccb34992ff5f"
+  },
+  {
+    "tbl": "user_media_progress",
+    "label": "user_media_progress_policy",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "77e6d1fa7aebdb11230bb21254dbbf65"
+  },
+  {
+    "tbl": "volunteer_signups",
+    "label": "volunteer_signups_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "7c07b8942eab740db7f706711bd04417"
+  },
+  {
+    "tbl": "verse_collections",
+    "label": "ec_verse_collections_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "7f0a891c744000fde0aab8295d66a53e"
+  },
+  {
+    "tbl": "bible_translations",
+    "label": "ec_bible_translations_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "7f9e14597a46f323c22558a7aa65a22d"
+  },
+  {
+    "tbl": "volunteer_signups",
+    "label": "volunteer_signups_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "8106f891e122e052db1caaa77a6e3c03"
+  },
+  {
+    "tbl": "announcements",
+    "label": "ec_announcements_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "84a19a59d5afea92b37f4473d4a4ccfd"
+  },
+  {
+    "tbl": "saas_transactions",
+    "label": "Les admins d'église peuvent initier des transactions",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "855a7f81f34bbae8d17c66c869b4571e"
+  },
+  {
+    "tbl": "campaign_participants",
+    "label": "ec_campaign_participants_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "86fb0d7fbff314f1c2732825a3c8c81e"
+  },
+  {
+    "tbl": "attendance_records",
+    "label": "ec_attendance_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "86fb0d7fbff314f1c2732825a3c8c81e"
+  },
+  {
+    "tbl": "notifications",
+    "label": "ec_notifications_update_own",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "8d6ecbe22ded54723f5f96764949db84"
+  },
+  {
+    "tbl": "announcements",
+    "label": "ec_announcements_public_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "8db265a1a330c1a7e3ab2e70caa9316d"
+  },
+  {
+    "tbl": "campaign_groups",
+    "label": "ec_campaign_groups_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "9059d2975cb9be1a44d7ed852037946d"
+  },
+  {
+    "tbl": "group_members",
+    "label": "ec_group_members_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "906fd37fde8804ae994809aca50c8780"
+  },
+  {
+    "tbl": "churches",
+    "label": "Les membres peuvent voir leur propre église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "92d2a9e5d7a7e9b39945994910432978"
+  },
+  {
+    "tbl": "announcements",
+    "label": "ec_announcements_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "97fad574159e9159cee11f2a1f747bda"
+  },
+  {
+    "tbl": "profiles",
+    "label": "ec_profiles_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "99f324cb323accaa1417554ea0e3cdb0"
+  },
+  {
+    "tbl": "church_invitations",
+    "label": "Les administrateurs gèrent les invitations de leur église",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "9a1363bd3d59f0213dba32028d813ddd"
+  },
+  {
+    "tbl": "media_series",
+    "label": "ec_media_series_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "9a1363bd3d59f0213dba32028d813ddd"
+  },
+  {
+    "tbl": "media_items",
+    "label": "media_items_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "9a1363bd3d59f0213dba32028d813ddd"
+  },
+  {
+    "tbl": "live_streams",
+    "label": "live_streams_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "9a1363bd3d59f0213dba32028d813ddd"
+  },
+  {
+    "tbl": "user_media_favorites",
+    "label": "user_media_favorites_policy",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "9c42b67362f1bf14b666a67a8c76506a"
+  },
+  {
+    "tbl": "media_items",
+    "label": "ec_media_items_public_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "a555490067ae3ec7918a66300f04e759"
+  },
+  {
+    "tbl": "media_series",
+    "label": "ec_media_series_public_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "a555490067ae3ec7918a66300f04e759"
+  },
+  {
+    "tbl": "campaigns",
+    "label": "ec_campaigns_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "a9e8be55a627f4713f359ec3f3a8f942"
+  },
+  {
+    "tbl": "shared_verses",
+    "label": "ec_shared_verses_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "aa2497e1c55c94f5738a2ef7ee83a0af"
+  },
+  {
+    "tbl": "media_series",
+    "label": "media_series_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "ae1c38f62a94d7e1bf0d82f15707fd55"
+  },
+  {
+    "tbl": "follow_ups",
+    "label": "ec_follow_ups_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "aef998bf0dec8cf560f4bd61b471d761"
+  },
+  {
+    "tbl": "church_person_messages",
+    "label": "ec_person_messages_mark_read",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1b0e9183850738a1c91d5a8f6ae7103"
+  },
+  {
+    "tbl": "church_members",
+    "label": "Seuls les administrateurs d'église peuvent retirer des membres",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "evangelism_groups",
+    "label": "ec_groups_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "campaigns",
+    "label": "ec_campaigns_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "evangelized_people",
+    "label": "ec_people_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "follow_ups",
+    "label": "ec_follow_ups_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "activity_categories",
+    "label": "ec_activity_categories_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "b1dd2ac7e3ab69aff42dccd5bb44e1d9"
+  },
+  {
+    "tbl": "church_members",
+    "label": "Les membres peuvent voir les membres de leur église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "evangelism_groups",
+    "label": "Les membres voient les groupes de leur église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "campaigns",
+    "label": "Les membres voient les campagnes de leur église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "campaign_reports",
+    "label": "Lecture des rapports de l'église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "shared_verses",
+    "label": "Les membres voient les versets partagés de leur église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "saas_tickets",
+    "label": "Les membres peuvent voir les tickets de leur église",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "group_members",
+    "label": "ec_group_members_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "campaign_participants",
+    "label": "ec_campaign_participants_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "activity_categories",
+    "label": "ec_activity_categories_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "campaign_groups",
+    "label": "ec_campaign_groups_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "attendance_records",
+    "label": "ec_attendance_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "report_reviews",
+    "label": "ec_report_reviews_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b2a9d09b2363070634c7286ff8965260"
+  },
+  {
+    "tbl": "audit_logs",
+    "label": "Seuls les administrateurs peuvent consulter les audit logs de l",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "b9b208feec788dd6dbbe753848bef98f"
+  },
+  {
+    "tbl": "saas_alerts",
+    "label": "ec_saas_alerts_ack",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "bb2bcf2d3b5862171732242bf2dde462"
+  },
+  {
+    "tbl": "verse_collection_items",
+    "label": "ec_verse_items_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "bba7f976669232c3d9dd3ad32ab9a58b"
+  },
+  {
+    "tbl": "notifications",
+    "label": "ec_notifications_delete_own",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "bf8539c29865973fcbcc6a4b585493ed"
+  },
+  {
+    "tbl": "announcements",
+    "label": "ec_announcements_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "c011b332a8affe19685fdf0b8e44c8d8"
+  },
+  {
+    "tbl": "campaign_groups",
+    "label": "ec_campaign_groups_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "c425cfae43b9c7accdf168bb741f9db2"
+  },
+  {
+    "tbl": "attendance_records",
+    "label": "ec_attendance_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "c425cfae43b9c7accdf168bb741f9db2"
+  },
+  {
+    "tbl": "growth_steps",
+    "label": "growth_steps_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "c4be28d540d2ca2f5a6906ab6c605597"
+  },
+  {
+    "tbl": "campaign_participants",
+    "label": "ec_campaign_participants_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "cccc7e13e7fbcf71848f8ad37ade5b8c"
+  },
+  {
+    "tbl": "media_categories",
+    "label": "media_categories_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "cf45f6bc3fed3b6306008e9a2a6fd7e9"
+  },
+  {
+    "tbl": "church_members",
+    "label": "ec_church_members_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "d216dda7b0a6a963a2d7ac98f6fc40e1"
+  },
+  {
+    "tbl": "church_person_messages",
+    "label": "ec_person_messages_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "d3f4097e7e03f9a8d063513222e84679"
+  },
+  {
+    "tbl": "verse_collections",
+    "label": "ec_verse_collections_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "d472980de6953a2775cb26809a90c9e9"
+  },
+  {
+    "tbl": "activity_categories",
+    "label": "ec_activity_categories_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "d8835c518abe489a4b1091b27d8192f5"
+  },
+  {
+    "tbl": "churches",
+    "label": "Seuls les administrateurs d'église peuvent modifier l'église",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "e18a23e3ba0fd68bbda6ee84bb057d44"
+  },
+  {
+    "tbl": "audit_logs",
+    "label": "ec_audit_logs_insert_own",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "e5b7771577c83fae5d08ebd4cbef2fba"
+  },
+  {
+    "tbl": "verse_collection_items",
+    "label": "ec_verse_items_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "e5ba35529dd2ab32b1f6efdcb6cf2818"
+  },
+  {
+    "tbl": "saas_subscriptions",
+    "label": "Les admins d'église peuvent consulter leur propre abonnement",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "e5d6eccb0f3256dfee27453647f5a0fc"
+  },
+  {
+    "tbl": "saas_transactions",
+    "label": "Les admins d'église peuvent voir leurs transactions",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "e5d6eccb0f3256dfee27453647f5a0fc"
+  },
+  {
+    "tbl": "saas_alerts",
+    "label": "Les administrateurs d'église peuvent consulter leurs alertes",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "e5d6eccb0f3256dfee27453647f5a0fc"
+  },
+  {
+    "tbl": "saas_plans",
+    "label": "Les plans actifs sont visibles publiquement",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "e63749d48104cfd64e23f381c14c1de1"
+  },
+  {
+    "tbl": "campaign_reports",
+    "label": "ec_reports_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "e722edc00400deb37d8f54a9e56256d2"
+  },
+  {
+    "tbl": "evangelism_groups",
+    "label": "Les admins et responsables peuvent créer des groupes dans leur",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "e79675bbc6ef0da4e799d8d7483a45e4"
+  },
+  {
+    "tbl": "campaigns",
+    "label": "Les admins et responsables peuvent créer des campagnes",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "e79675bbc6ef0da4e799d8d7483a45e4"
+  },
+  {
+    "tbl": "verse_collection_items",
+    "label": "ec_verse_items_delete",
+    "cmd": "DELETE",
+    "permissive": "PERMISSIVE",
+    "signature": "e996a70609dd1e4c358653b5586889fa"
+  },
+  {
+    "tbl": "growth_courses",
+    "label": "growth_courses_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "ed36d9e279b4ba331222c5827e40dbe4"
+  },
+  {
+    "tbl": "media_categories",
+    "label": "media_categories_admin",
+    "cmd": "ALL",
+    "permissive": "PERMISSIVE",
+    "signature": "ed36d9e279b4ba331222c5827e40dbe4"
+  },
+  {
+    "tbl": "growth_courses",
+    "label": "growth_courses_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "efd19721fad66b029b2edcc3b9b5659c"
+  },
+  {
+    "tbl": "live_chat_messages",
+    "label": "live_chat_author_update",
+    "cmd": "UPDATE",
+    "permissive": "PERMISSIVE",
+    "signature": "f1152ea6c3f5c0c3a0a7fe5824b0541f"
+  },
+  {
+    "tbl": "growth_steps",
+    "label": "growth_steps_select",
+    "cmd": "SELECT",
+    "permissive": "PERMISSIVE",
+    "signature": "f20e99787c9bbe2c30bb5f2df70962b9"
+  },
+  {
+    "tbl": "attendance_records",
+    "label": "ec_attendance_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "f28c8237ee745e3a73d20d3ab862d7c4"
+  },
+  {
+    "tbl": "church_person_messages",
+    "label": "ec_person_messages_insert",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "f566267d5cac4f68e50abdb08df89df5"
+  },
+  {
+    "tbl": "shared_verses",
+    "label": "Les membres peuvent partager un verset dans leur église",
+    "cmd": "INSERT",
+    "permissive": "PERMISSIVE",
+    "signature": "fa7b46c9d01b5d30e1c5fe36f9ef3b4a"
+  }
+]
